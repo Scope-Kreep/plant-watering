@@ -315,11 +315,12 @@
   <header>
     <a class="homelink" href="/">← Home</a>
     <h1>Higher or Lower</h1>
-    <p>The dealer turns a card. Guess if the next one is higher or lower, and get three right in a row. A wrong guess means you drink what that guess was worth and start over. After three in a row the pot doubles with every right guess, and you can stop whenever you like and give it out.</p>
+    <p>The dealer turns a card. Guess if the next one is higher or lower, and get three right in a row. A wrong guess means you drink what that guess was worth and start over. After three in a row the pot doubles with every right guess, and you can stop whenever you like and give it out. A pot or a miss is never more than 20 sips per player in the game.</p>
     <div class="rules">
       <span><span class="tag">2</span> each of the first three guesses</span>
       <span><span class="tag">×2</span> every guess after that</span>
-      <span><span class="tag">=</span> same value: guess again</span>
+      <span><span class="tag">=</span> same value: the dealer draws again, your guess stays</span>
+      <span><span class="tag">max</span> 20 × players</span>
       <span><span class="tag">A</span> aces are high</span>
     </div>
   </header>
@@ -420,11 +421,17 @@
   const NAME_MAX = 24;
   const GAME = "higher-or-lower";
 
+  // The most a pot or a miss can be: 20 sips per player in the game, so no
+  // one player gets more than the table can share.
+  const LIMIT_PER_PLAYER = 20;
+  const limit = () => LIMIT_PER_PLAYER * Math.max(1, S.players.length);
   // A guess made with `streak` right guesses behind it is worth this much:
-  // 2, 2, 2, then 4, 8, 16 … A miss costs exactly that.
-  const worth = (streak) => (streak < STREAK ? 2 : 2 ** (streak - 1));
+  // 2, 2, 2, then 4, 8, 16 … up to the limit. A miss costs exactly that.
+  const worth = (streak) => Math.min(limit(), streak < STREAK ? 2 : 2 ** (streak - 1));
   // What a player gives out if they stop now. Nothing before three in a row.
-  const potOf = (streak) => (streak < STREAK ? 0 : 2 ** (streak - 2));
+  const potOf = (streak) => (streak < STREAK ? 0 : Math.min(limit(), 2 ** (streak - 2)));
+  // A pot at the limit can't grow, so the player has to stop.
+  const atLimit = (streak) => streak >= STREAK && potOf(streak) >= limit();
 
   const $ = (id) => document.getElementById(id);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -546,36 +553,52 @@
     render(true);
   }
 
-  async function guess(dir) {
-    if (S.phase !== "guess" || busy) return;
-    busy = true;
-    const my = gen, t = S.turn, before = S.base;
-    const at = worth(t.streak);
+  // Turns the next card over next to the dealer's card.
+  async function turnNext() {
     const c = takeCard();
-    t.guesses++;
     S.verdict = null;
     render();
-
-    // Turn the next card over next to the dealer's card.
     paintFace($("nextFace"), c);
     $("nextFlip").classList.add("flipped");
     await sleep(reduce ? 50 : 520);
+    return c;
+  }
+
+  async function guess(dir) {
+    if (S.phase !== "guess" || busy || atLimit(S.turn.streak)) return;
+    busy = true;
+    const my = gen, t = S.turn, before = S.base;
+    const at = worth(t.streak);
+    const word = dir > 0 ? "higher" : "lower";
+    t.guesses++;
+    let c = await turnNext();
     if (my !== gen) return;
 
+    // A card of the same value decides nothing. The dealer puts it aside and
+    // turns another, and the guess stays what it was.
+    while (value(c) === value(before)) {
+      S.verdict = { id: ++verdictNo, cls: "even", text: `Same value! Still ${word}…` };
+      log(`${label(c)} has the same value as ${label(before)}. The dealer draws again, and ${esc(t.name)}'s guess stays ${word}.`);
+      render();
+      await sleep(reduce ? 300 : 1000);
+      if (my !== gen) return;
+      resetNext();
+      c = await turnNext();
+      if (my !== gen) return;
+    }
+
     const diff = value(c) - value(before);
-    const word = dir > 0 ? "higher" : "lower";
     const felt = $("felt");
     felt.classList.remove("hit", "miss");
     void felt.offsetWidth;
-    if (diff === 0) {
-      S.verdict = { id: ++verdictNo, cls: "even", text: "Same value. Guess again." };
-      log(`${label(c)} after ${label(before)}: same value, ${esc(t.name)} guesses again.`);
-    } else if ((diff > 0) === (dir > 0)) {
+    if ((diff > 0) === (dir > 0)) {
       t.streak++;
       const pot = potOf(t.streak);
       S.verdict = t.streak < STREAK
         ? { id: ++verdictNo, cls: "good", text: `Right! ${t.streak} of ${STREAK}` }
-        : { id: ++verdictNo, cls: "good", text: t.streak === STREAK ? `Three in a row! Pot: ${pot}` : `Right! Pot: ${pot}` };
+        : atLimit(t.streak)
+          ? { id: ++verdictNo, cls: "good", text: `Pot: ${pot}. That's the limit!` }
+          : { id: ++verdictNo, cls: "good", text: t.streak === STREAK ? `Three in a row! Pot: ${pot}` : `Right! Pot: ${pot}` };
       log(`${label(c)} is ${word} than ${label(before)}. ${esc(t.name)} has ${t.streak} in a row${pot ? `, pot ${pot}` : ""}.`);
       felt.classList.add("hit");
     } else {
@@ -1040,14 +1063,16 @@
     $("deckCount").textContent = `${n} left`;
     $("deckCard").className = n ? "card back" : "card empty";
 
-    // The ladder: three steps worth 2, then the pot doubling.
+    // The ladder: three steps worth 2, then the pot doubling up to the limit.
     const streak = t ? t.streak : 0;
-    const shown = Math.max(STREAK + 4, streak + 2);
     let ladder = "";
-    for (let i = 1; i <= shown; i++) {
+    for (let i = 1; ; i++) {
       if (i === STREAK + 1) ladder += `<span class="sep">pot</span>`;
       const cls = i <= streak ? "done" : i === streak + 1 && playing ? "next" : "";
-      ladder += `<span class="step ${cls}">${worth(i - 1)}</span>`;
+      const w = worth(i - 1);
+      const top = i > STREAK && w >= limit();
+      ladder += `<span class="step ${cls}" ${top ? `title="The limit for ${S.players.length || 1} ${S.players.length === 1 ? "player" : "players"}"` : ""}>${w}</span>`;
+      if (top) { ladder += `<span class="sep">max</span>`; break; }
     }
     $("ladder").innerHTML = ladder;
 
@@ -1065,7 +1090,7 @@
       v.dataset.id = "";
     }
 
-    $("upBtn").disabled = $("downBtn").disabled = !playing || busy;
+    $("upBtn").disabled = $("downBtn").disabled = !playing || busy || atLimit(streak);
     const stopBtn = $("stopBtn");
     stopBtn.hidden = !(playing && streak >= STREAK);
     stopBtn.disabled = busy;
@@ -1081,6 +1106,8 @@
     } else if (streak < STREAK) {
       const need = STREAK - streak;
       st.innerHTML = `<strong>${esc(t.name)}</strong> needs ${need} more right in a row. A wrong guess costs <strong>2</strong>.`;
+    } else if (atLimit(streak)) {
+      st.innerHTML = `<strong>Pot: ${potOf(streak)}.</strong> That's the limit for ${S.players.length} ${S.players.length === 1 ? "player" : "players"}, so ${esc(t.name)} stops here and gives it out.`;
     } else {
       const pot = potOf(streak), next = worth(streak);
       st.innerHTML = `<strong>Pot: ${pot}.</strong> Get the next one right and it grows to ${next}. Get it wrong and ${esc(t.name)} drinks <strong>${next}</strong>. Or stop now and give out ${pot}.`;
@@ -1107,7 +1134,7 @@
   document.addEventListener("keydown", (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     if (!$("slipWrap").hidden || !$("giveWrap").hidden || !$("overWrap").hidden) return;
-    if (e.target.closest("input, select, textarea")) return;
+    if (e.target.closest("input, select, textarea, #plant-tab")) return;
     if (e.key === "ArrowUp") { e.preventDefault(); guess(1); }
     else if (e.key === "ArrowDown") { e.preventDefault(); guess(-1); }
   });
@@ -1116,4 +1143,5 @@
 })();
 </script>
 
+<script src="{{tab_script}}" defer></script>
 </body></html>

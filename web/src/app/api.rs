@@ -170,3 +170,38 @@ async fn put_drinks(cx: &Cx, Json(input): Json<DrinksInput>) -> Result<Reply> {
         },
     )
 }
+
+/// Every active player and what they owe on the tab, most owed first.
+#[route(GET "./tab")]
+async fn get_tab(cx: &Cx) -> Result<Json<Value>> {
+    let lines = games::tab(&mut db(cx)).await?;
+    Ok(Json(Value::Array(
+        lines
+            .iter()
+            .map(|l| json!({ "id": l.player_id, "name": l.name, "owed": l.owed }))
+            .collect(),
+    )))
+}
+
+#[derive(Deserialize)]
+struct TabInput {
+    player_id: u64,
+    /// `"add"` puts sips on the tab, `"drink"` takes them off.
+    kind: String,
+    sips: u32,
+}
+
+/// Puts sips on a player's tab or drinks them off. Returns what they owe now.
+#[route(POST "./tab")]
+async fn post_tab(cx: &Cx, Json(input): Json<TabInput>) -> Result<Reply> {
+    let mut db = db(cx);
+    Ok(
+        match games::change_tab(&mut db, input.player_id, &input.kind, input.sips).await? {
+            Ok(owed) => (
+                StatusCode::OK,
+                Json(json!({ "id": input.player_id, "owed": owed })),
+            ),
+            Err(r) => rejected(&r),
+        },
+    )
+}

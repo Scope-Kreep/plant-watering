@@ -1,0 +1,3 @@
+# Toasty splits migrations on "-- #[toasty::breakpoint]" lines, which only
+# works with LF line endings. Keep them LF on Windows checkouts too.
+web/toasty/migrations/*.sql text eol=lf

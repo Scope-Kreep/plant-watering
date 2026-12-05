@@ -24,3 +24,8 @@ snapshot_name = "0003_snapshot.toml"
 id = 7763494156133957759
 name = "0004_higher_or_lower.sql"
 snapshot_name = "0004_snapshot.toml"
+
+[[migrations]]
+id = 1145765931255628830
+name = "0005_tab.sql"
+snapshot_name = "0005_snapshot.toml"

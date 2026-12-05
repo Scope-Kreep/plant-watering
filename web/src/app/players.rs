@@ -1,6 +1,7 @@
 use serde::Deserialize;
 use topcoat::{
     Result,
+    asset::asset,
     context::Cx,
     router::{
         content::Form,
@@ -158,6 +159,7 @@ pub async fn page(cx: &Cx) -> Result<impl View> {
                     }
                 )
             )
+            <script src=(asset!("./games/tab.js")) defer=(true)></script>
         </main>
     })
 }

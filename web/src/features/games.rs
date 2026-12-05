@@ -33,8 +33,9 @@ pub struct Game {
 pub enum Payout {
     /// Twice the bet. The bet is between 1 and [`MAX_BET`].
     DoubleBet,
-    /// The bet is the pot itself: a power of two from 2 to [`MAX_POT`]. A bet
-    /// that did not win has amount 0.
+    /// The bet is the pot itself, from 2 to [`MAX_POT`]. It doubles, but the
+    /// game caps it, so it need not be a power of two. A bet that did not win
+    /// has amount 0.
     Pot,
 }
 
@@ -49,7 +50,7 @@ impl Payout {
     fn valid_amount(self, amount: u32, won: bool) -> bool {
         match self {
             Payout::DoubleBet => (1..=MAX_BET).contains(&amount),
-            Payout::Pot if won => (2..=MAX_POT).contains(&amount) && amount.is_power_of_two(),
+            Payout::Pot if won => (2..=MAX_POT).contains(&amount),
             Payout::Pot => amount == 0,
         }
     }
@@ -187,6 +188,29 @@ pub struct Penalty {
     pub player_id: u64,
     pub sips: u32,
 }
+
+/// One change to a player's tab: sips put on it because they could not be
+/// drunk right away, or sips drunk off it later. A tab is separate from the
+/// statistics: sips count as drunk when they are given out.
+#[derive(Debug, toasty::Model)]
+pub struct TabEntry {
+    #[key]
+    #[auto]
+    pub id: u64,
+
+    #[index]
+    pub player_id: u64,
+    /// [`TAB_ADD`] or [`TAB_DRINK`].
+    pub kind: String,
+    pub sips: u32,
+    #[default(jiff::Timestamp::now())]
+    pub created_at: Timestamp,
+}
+
+pub const TAB_ADD: &str = "add";
+pub const TAB_DRINK: &str = "drink";
+/// The most sips one change to a tab can be.
+pub const MAX_TAB_SIPS: u32 = 999;
 
 /// Why a request from a player or game was refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -641,6 +665,83 @@ pub async fn replace_drinks(
     Ok(Ok(()))
 }
 
+/// What an active player owes on the tab.
+pub struct TabLine {
+    pub player_id: u64,
+    pub name: String,
+    pub owed: u32,
+}
+
+fn owed(entries: &[TabEntry]) -> u32 {
+    let (added, drunk) = entries.iter().fold((0u32, 0u32), |(a, d), e| {
+        if e.kind == TAB_ADD {
+            (a.saturating_add(e.sips), d)
+        } else {
+            (a, d.saturating_add(e.sips))
+        }
+    });
+    added.saturating_sub(drunk)
+}
+
+/// Every active player and what they owe, most owed first.
+pub async fn tab(db: &mut Db) -> Result<Vec<TabLine>> {
+    let players = active_players(db).await?;
+    let entries = TabEntry::all().exec(db).await?;
+    let mut by_player: HashMap<u64, Vec<TabEntry>> = HashMap::new();
+    for e in entries {
+        by_player.entry(e.player_id).or_default().push(e);
+    }
+    let mut lines: Vec<TabLine> = players
+        .into_iter()
+        .map(|p| TabLine {
+            owed: by_player.get(&p.id).map_or(0, |e| owed(e)),
+            player_id: p.id,
+            name: p.name,
+        })
+        .collect();
+    lines.sort_by(|a, b| {
+        b.owed
+            .cmp(&a.owed)
+            .then(a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
+    Ok(lines)
+}
+
+/// Puts sips on a player's tab or drinks them off it. Returns what the
+/// player owes afterwards.
+pub async fn change_tab(
+    db: &mut Db,
+    player_id: u64,
+    kind: &str,
+    sips: u32,
+) -> Result<std::result::Result<u32, Rejected>> {
+    if kind != TAB_ADD && kind != TAB_DRINK {
+        return Ok(Err(Rejected::Invalid("Unknown tab change.")));
+    }
+    if !(1..=MAX_TAB_SIPS).contains(&sips) {
+        return Ok(Err(Rejected::Invalid("Sips must be between 1 and 999.")));
+    }
+    if active_player(db, player_id).await?.is_none() {
+        return Ok(Err(Rejected::PlayerNotFound));
+    }
+    let before = owed(&TabEntry::filter_by_player_id(player_id).exec(db).await?);
+    if kind == TAB_DRINK && sips > before {
+        return Ok(Err(Rejected::Invalid("That is more than is on the tab.")));
+    }
+    toasty::create!(TabEntry {
+        player_id,
+        kind: kind.to_string(),
+        sips,
+    })
+    .exec(db)
+    .await?;
+    Ok(Ok(if kind == TAB_ADD {
+        before.saturating_add(sips)
+    } else {
+        before - sips
+    }))
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Line {
     pub player_id: u64,
@@ -798,12 +899,12 @@ mod tests {
     }
 
     #[test]
-    fn pots_are_powers_of_two_and_lost_turns_have_none() {
+    fn pots_are_at_least_two_and_lost_turns_have_none() {
         let pot = Payout::Pot;
-        for ok in [2, 4, 8, 1024, MAX_POT] {
+        for ok in [2, 4, 8, 60, 1024, MAX_POT] {
             assert!(pot.valid_amount(ok, true), "{ok}");
         }
-        for bad in [0, 1, 3, 6, MAX_POT * 2] {
+        for bad in [0, 1, MAX_POT + 1] {
             assert!(!pot.valid_amount(bad, true), "{bad}");
         }
         assert!(pot.valid_amount(0, false));
