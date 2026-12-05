@@ -1,0 +1,1432 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Horse Race Cards</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rye&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+  :root {
+    color-scheme: dark;
+    --felt: #1f4a39;
+    --felt-deep: #153426;
+    --felt-line: #2f6450;
+    --rail: #4a2f1c;
+    --card: #f5f1e6;
+    --card-edge: #d8d0bb;
+    --ink: #1c1a17;
+    --red: #b3302a;
+    --brass: #d9aa4c;
+    --text: #ebe6d6;
+    --muted: #a4bba9;
+    --cw: clamp(38px, 10.5vw, 60px);
+    --ch: calc(var(--cw) * 1.4);
+    --gap: clamp(4px, 1vw, 7px);
+    --label: clamp(26px, 7vw, 36px);
+    --spd: 1;
+  }
+  * { box-sizing: border-box; }
+  html, body { background: var(--felt-deep); }
+  body {
+    margin: 0;
+    color: var(--text);
+    font: 15px/1.5 "Barlow", system-ui, sans-serif;
+    padding-inline: 16px;
+    padding-block: 20px 40px;
+    background:
+      radial-gradient(ellipse at 50% 20%, var(--felt) 0%, var(--felt-deep) 75%);
+    min-height: 100%;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; display: grid; gap: 20px; }
+  header h1 {
+    font-family: "Rye", Georgia, serif;
+    font-weight: 400;
+    font-size: clamp(28px, 6vw, 42px);
+    line-height: 1.05;
+    margin: 0 0 6px;
+    color: var(--brass);
+    text-wrap: balance;
+  }
+  header p { margin: 0; color: var(--muted); max-width: 62ch; }
+  .rules {
+    display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px;
+    font-family: "Barlow Condensed", sans-serif; font-size: 14px; letter-spacing: .03em;
+  }
+  .rules span { display: inline-flex; align-items: center; gap: 6px; }
+  .tag {
+    display: inline-grid; place-items: center; min-width: 26px; height: 20px; padding: 0 5px;
+    border-radius: 4px; font-weight: 700; background: var(--felt-deep); border: 1px solid var(--felt-line); color: var(--brass);
+  }
+
+  .table { display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 640px) { .table { grid-template-columns: 1fr; justify-items: center; } }
+
+  /* Board */
+  .board {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--label) repeat(5, var(--cw));
+    grid-template-rows: repeat(11, var(--ch));
+    gap: var(--gap);
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--felt);
+    border: 6px solid var(--rail);
+    box-shadow: inset 0 0 40px rgba(0,0,0,.35), 0 10px 30px rgba(0,0,0,.35);
+  }
+  .rowlabel {
+    grid-column: 1;
+    display: grid; place-items: center;
+    font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 15px;
+    color: var(--brass);
+  }
+  .rowlabel.end { font-size: 11px; letter-spacing: .12em; color: var(--muted); writing-mode: vertical-rl; transform: rotate(180deg); }
+  .slot {
+    border: 1px dashed var(--felt-line);
+    border-radius: 6px;
+  }
+  .finishline {
+    grid-column: 3 / span 4; grid-row: 1;
+    align-self: end; height: 8px; border-radius: 2px;
+    background: repeating-conic-gradient(var(--ink) 0 25%, var(--card) 0 50%) 0 0 / 8px 8px;
+    margin-bottom: calc(var(--gap) * -0.5 - 4px);
+    z-index: 1;
+  }
+  .startline {
+    grid-column: 3 / span 4; grid-row: 11;
+    align-self: start; height: 2px; background: var(--brass); opacity: .6;
+    margin-top: calc(var(--gap) * -0.5 - 1px);
+  }
+
+  .card {
+    width: var(--cw); height: var(--ch);
+    border-radius: 6px;
+    position: relative;
+    user-select: none;
+  }
+  .face {
+    background: var(--card);
+    border: 1px solid var(--card-edge);
+    color: var(--ink);
+    box-shadow: 0 2px 4px rgba(0,0,0,.35);
+    font-family: "Barlow Condensed", sans-serif;
+  }
+  .face.red { color: var(--red); }
+  .face .r { position: absolute; top: 3px; left: 5px; font-weight: 700; font-size: calc(var(--cw) * .3); line-height: 1; }
+  .face .s { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--cw) * .5); padding-top: 8%; }
+  .face .s2 { position: absolute; bottom: 3px; right: 5px; font-size: calc(var(--cw) * .22); line-height: 1; transform: rotate(180deg); }
+  .back {
+    border: 3px solid var(--card);
+    background:
+      repeating-linear-gradient(45deg, #8a2a24 0 4px, #a8372f 4px 8px);
+    box-shadow: 0 2px 4px rgba(0,0,0,.35);
+  }
+  .trackcard { grid-column: 2; }
+  .trackcard.flip { animation: flip .45s ease; }
+  @keyframes flip { 0% { transform: rotateY(90deg); } 100% { transform: rotateY(0); } }
+
+  .ace {
+    position: absolute;
+    left: calc(12px + var(--label) + var(--gap) + (var(--lane) + 1) * (var(--cw) + var(--gap)));
+    top: calc(12px + (10 - var(--p)) * (var(--ch) + var(--gap)));
+    transition: top calc(.38s / var(--spd)) cubic-bezier(.3,.7,.3,1);
+    z-index: 2;
+  }
+  .ace .s { font-size: calc(var(--cw) * .62); }
+  .ace.lead { outline: 3px solid var(--brass); outline-offset: 2px; }
+  .ace.win { outline: 3px solid var(--brass); animation: bob 1s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-5px); } }
+
+  /* Panel */
+  .panel { display: grid; gap: 16px; width: 100%; max-width: 380px; }
+  .piles { display: flex; gap: 16px; align-items: end; }
+  .pile { display: grid; gap: 6px; justify-items: center; }
+  .pile .cap {
+    font-family: "Barlow Condensed", sans-serif; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+  }
+  .pile .card { --cw: 70px; }
+  .empty { border: 1px dashed var(--felt-line); border-radius: 6px; }
+  .status {
+    background: var(--felt-deep);
+    border: 1px solid var(--felt-line);
+    border-radius: 10px;
+    padding: 12px 14px;
+    min-height: 70px;
+  }
+  .status strong { color: var(--brass); font-weight: 600; }
+  .status.win { border-color: var(--brass); }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  button {
+    font: 600 16px/1 "Barlow Condensed", sans-serif;
+    letter-spacing: .06em; text-transform: uppercase;
+    padding: 12px 18px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--felt-line); background: var(--felt-deep); color: var(--text);
+  }
+  button.primary { background: var(--brass); color: var(--ink); border-color: var(--brass); flex: 1 1 160px; }
+  button:hover { filter: brightness(1.08); }
+  button:disabled { opacity: .45; cursor: default; filter: none; }
+  button:focus-visible { outline: 2px solid var(--card); outline-offset: 2px; }
+  button[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); }
+  .speed { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border: 0; margin: 0; padding: 0; }
+  .speed legend { float: left; margin-right: 4px; font-family: "Barlow Condensed", sans-serif; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .seg { display: inline-flex; border: 1px solid var(--felt-line); border-radius: 8px; overflow: hidden; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label {
+    font: 600 15px/1 "Barlow Condensed", sans-serif; letter-spacing: .04em;
+    padding: 9px 12px; cursor: pointer; background: var(--felt-deep); color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .seg label:not(:first-of-type) { border-left: 1px solid var(--felt-line); }
+  .seg input:checked + label { background: var(--brass); color: var(--ink); }
+  .seg input:focus-visible + label { outline: 2px solid var(--card); outline-offset: -3px; }
+  .log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
+  .log li:first-child { color: var(--text); }
+  .log .suit { font-weight: 600; }
+  .log .red { color: #e0726b; }
+  .logcap { font-family: "Barlow Condensed", sans-serif; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+
+  /* 3D flip card used in peek window and final draw */
+  .flip3d { position: relative; transform-style: preserve-3d; transition: transform calc(.45s / var(--spd)) cubic-bezier(.3,.7,.3,1); }
+  .flip3d > .card { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .flip3d > .face { transform: rotateY(180deg); }
+  .flip3d.flipped { transform: rotateY(180deg); }
+  .stage { perspective: 800px; }
+
+  /* Peek window (auto mode) */
+  .peek {
+    position: fixed; z-index: 20;
+    left: 50%; top: 22%;
+    transform: translate(-50%, 10px) scale(.92);
+    opacity: 0; pointer-events: none;
+    transition: opacity .15s ease, transform .2s ease;
+    display: grid; justify-items: center; gap: 8px;
+    padding: 14px 18px 12px;
+    background: var(--felt-deep);
+    border: 2px solid var(--brass);
+    border-radius: 12px;
+    box-shadow: 0 16px 40px rgba(0,0,0,.55);
+    min-width: 170px;
+  }
+  .peek.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  .peek .stage, .peek .flip3d { --cw: 84px; width: var(--cw); height: var(--ch); }
+  .peek .cap { font-family: "Barlow Condensed", sans-serif; font-weight: 600; font-size: 15px; letter-spacing: .04em; text-align: center; max-width: 220px; }
+  .peek .cap .suit.red { color: #e0726b; }
+  .peek .bar { width: 100%; height: 3px; border-radius: 2px; background: var(--felt-line); overflow: hidden; }
+  .peek .bar i { display: block; height: 100%; width: 100%; background: var(--brass); transform-origin: left; }
+  .peek.show .bar i { animation: drain calc(1s / var(--spd)) linear forwards; }
+  @keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+  /* Final draw overlay */
+  .final {
+    position: fixed; inset: 0; z-index: 30;
+    display: grid; place-items: center;
+    padding: 16px;
+    background: radial-gradient(circle at 50% 45%, rgba(31,74,57,.96) 0%, rgba(8,20,14,.97) 70%);
+    opacity: 0; pointer-events: none;
+    transition: opacity .35s ease;
+    overflow: hidden;
+  }
+  .final.show { opacity: 1; pointer-events: auto; }
+  .final canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .final .rays {
+    position: absolute; left: 50%; top: 50%;
+    width: 180vmax; height: 180vmax; margin: -90vmax 0 0 -90vmax;
+    background: repeating-conic-gradient(rgba(217,170,76,.16) 0 7deg, transparent 7deg 18deg);
+    opacity: 0; transition: opacity .6s ease;
+    animation: spin 18s linear infinite;
+  }
+  .final.won .rays { opacity: 1; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .final .inner { position: relative; display: grid; justify-items: center; gap: 18px; text-align: center; max-width: 560px; }
+  .final .eyebrow { font-family: "Barlow Condensed", sans-serif; font-size: 14px; letter-spacing: .3em; text-transform: uppercase; color: var(--muted); }
+  .final h2 {
+    font-family: "Rye", Georgia, serif; font-weight: 400;
+    font-size: clamp(38px, 10vw, 76px); line-height: 1; margin: 0;
+    color: var(--brass); text-wrap: balance;
+    text-shadow: 0 4px 0 rgba(0,0,0,.35);
+  }
+  .final .sub { margin: 0; color: var(--text); font-size: 16px; max-width: 42ch; }
+  .final .sub .suit.red, .final .result .suit.red { color: #e0726b; }
+  .final .duel { display: flex; align-items: center; gap: clamp(16px, 5vw, 40px); }
+  .final .duel .vs { font-family: "Rye", Georgia, serif; font-size: 26px; color: var(--muted); }
+  .final .duel .card, .final .stage, .final .flip3d { --cw: clamp(84px, 24vw, 130px); width: var(--cw); height: var(--ch); }
+  .final .duel > .card .s { font-size: calc(var(--cw) * .62); }
+  .final .flip3d .card .s { font-size: calc(var(--cw) * .5); }
+  .final .stage.tense { animation: tense calc(2.4s / var(--spd)) ease-in forwards; }
+  @keyframes tense {
+    0% { transform: none; }
+    20% { transform: translateX(-1px) rotate(-.5deg); }
+    40% { transform: translateX(2px) rotate(1deg); }
+    55% { transform: translateX(-3px) rotate(-1.5deg) scale(1.02); }
+    70% { transform: translateX(4px) rotate(2deg) scale(1.04); }
+    80% { transform: translateX(-5px) rotate(-3deg) scale(1.06); }
+    90% { transform: translateX(6px) rotate(3deg) scale(1.08); }
+    100% { transform: scale(1.1); }
+  }
+  .final .count {
+    font-family: "Rye", Georgia, serif; font-size: 44px; color: var(--card); height: 50px; line-height: 50px;
+  }
+  .final .count.pop { animation: pop calc(.8s / var(--spd)) ease-out; }
+  @keyframes pop { 0% { transform: scale(1.8); opacity: 0; } 30% { opacity: 1; } 100% { transform: scale(1); opacity: .8; } }
+  .final .result {
+    font-family: "Rye", Georgia, serif; font-size: clamp(30px, 8vw, 56px); line-height: 1.05;
+    min-height: 1.1em; text-wrap: balance;
+    opacity: 0; transform: scale(2.2);
+  }
+  .final .result.slam { animation: slam calc(.5s / var(--spd)) cubic-bezier(.2,1.4,.4,1) forwards; }
+  @keyframes slam { to { opacity: 1; transform: scale(1); } }
+  .final.won .result { color: var(--brass); }
+  .final.lost .result { color: #e0726b; }
+  .final.lost { animation: shake .5s ease; }
+  .final.lost::after { content: ""; position: absolute; inset: 0; background: #b3302a; opacity: 0; animation: flash .7s ease-out; pointer-events: none; }
+  @keyframes flash { 0% { opacity: .55; } 100% { opacity: 0; } }
+  @keyframes shake { 20% { transform: translateX(-10px); } 40% { transform: translateX(9px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(3px); } }
+  .final .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; min-height: 42px; }
+
+  /* Bets list in panel */
+  .bets { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .bets li {
+    display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center;
+    padding: 6px 10px; border-radius: 6px; background: var(--felt-deep); border: 1px solid transparent;
+    font-variant-numeric: tabular-nums;
+  }
+  .bets li .sy { font-size: 18px; line-height: 1; }
+  .bets li .sy.red { color: #e0726b; }
+  .bets li .amt { font-family: "Barlow Condensed", sans-serif; font-weight: 600; color: var(--muted); }
+  .bets li.won { border-color: var(--brass); }
+  .bets li.won .amt { color: var(--brass); }
+  .bets li.lost { opacity: .5; }
+
+  .rowlabel sup.need { font-size: 10px; color: var(--muted); margin-left: 1px; }
+  .linkbtn { margin-top: 8px; padding: 8px 12px; font-size: 14px; }
+
+  /* Give-out screen */
+  .give h3 { margin: 0; font-family: "Barlow Condensed", sans-serif; font-weight: 600; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: #6c6452; }
+  .give .lead { margin: 0; font-size: 16px; }
+  .give .lead .red { color: var(--red); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 11px; border-radius: 999px; text-transform: none; letter-spacing: 0;
+    font: 500 14px "Barlow", sans-serif;
+    background: #fff8e6; color: var(--ink); border: 1px solid var(--paper-line);
+  }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .chip.all { font-weight: 600; }
+  .sw { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .sw.tex, .seg-fill.tex { background: repeating-linear-gradient(45deg, #6c6452 0 3px, #cfc4a6 3px 6px) !important; }
+  .alloc {
+    display: flex; gap: 2px; height: 34px; padding: 2px;
+    border-radius: 6px; background: #fff8e6; border: 1px solid var(--paper-line);
+  }
+  .seg-fill {
+    min-width: 0; border-radius: 4px; display: grid; place-items: center;
+    color: #fff; font: 700 14px "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 1px rgba(0,0,0,.35);
+    transition: flex-grow .2s ease;
+    overflow: hidden; white-space: nowrap;
+  }
+  .seg-fill.left {
+    background: repeating-linear-gradient(135deg, transparent 0 5px, var(--paper-line) 5px 7px);
+    color: #6c6452; text-shadow: none; font-weight: 600;
+  }
+  .scale { display: flex; justify-content: space-between; font: 500 12px "Barlow Condensed", sans-serif; color: #6c6452; font-variant-numeric: tabular-nums; margin-top: -8px; }
+  .arows { display: grid; gap: 6px; }
+  .arow { display: grid; grid-template-columns: 10px 1fr auto; gap: 10px; align-items: center; padding: 4px 0; border-bottom: 1px dashed var(--paper-line); }
+  .arow .nm { overflow-wrap: anywhere; }
+  .leftnote { margin: 0; font-size: 14px; color: #6c6452; }
+  .leftnote.ok { color: #1f6b3a; font-weight: 600; }
+  .give .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .give .acts button { flex: 1 1 140px; }
+  .give .ghost { background: #fff8e6; color: var(--ink); border-color: var(--paper-line); }
+  .sumlist { display: grid; gap: 10px; }
+  .sumrow { display: grid; grid-template-columns: minmax(70px, 30%) 1fr; gap: 4px 12px; align-items: center; }
+  .sumrow .nm { font-weight: 600; overflow-wrap: anywhere; }
+  .sumbar { display: flex; align-items: center; gap: 8px; }
+  .sumbar i { display: block; height: 18px; border-radius: 0 4px 4px 0; background: var(--pink); min-width: 4px; }
+  .sumbar b { font: 700 18px "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; }
+  .sumrow .from { grid-column: 2; font-size: 13px; color: #6c6452; margin-top: -4px; }
+
+  /* Final overlay payouts */
+  .payouts { display: grid; gap: 6px; justify-items: center; font-size: 17px; min-height: 0; }
+  .payouts .row { display: flex; gap: 10px; align-items: baseline; }
+  .payouts .n { font-weight: 600; }
+  .payouts .x { font-family: "Rye", Georgia, serif; font-size: 24px; color: var(--brass); }
+  .payouts .none { color: var(--muted); }
+
+  /* Betting slip */
+  .slipwrap {
+    position: fixed; inset: 0; z-index: 25;
+    display: grid; justify-items: center; align-items: start;
+    padding: max(16px, 6vh) 16px 16px; overflow-y: auto;
+    overscroll-behavior: contain;
+    background: rgba(8, 20, 14, .82);
+  }
+  .slipwrap[hidden] { display: none; }
+  #giveWrap { z-index: 35; }
+  .slip {
+    --paper: #f3ecd9; --paper-line: #d9cfb3; --pink: #c9433a;
+    width: 100%; max-width: 460px; margin: 0 auto;
+    background: var(--paper); color: var(--ink);
+    border-radius: 4px;
+    padding: 20px 20px 18px;
+    box-shadow: 0 20px 50px rgba(0,0,0,.5);
+    display: grid; gap: 14px;
+    position: relative;
+    border-top: 6px solid var(--pink);
+  }
+  .slip .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 2px dashed var(--paper-line); padding-bottom: 10px; }
+  .slip h2 { font-family: "Rye", Georgia, serif; font-weight: 400; font-size: 28px; margin: 0; color: var(--pink); }
+  .slip .no { font-family: "Barlow Condensed", sans-serif; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: #6c6452; font-variant-numeric: tabular-nums; }
+  .slip .hint { margin: 0; font-size: 14px; color: #4f4a3e; }
+  .pcount { display: flex; align-items: center; gap: 10px; }
+  .pcount .lbl { font-family: "Barlow Condensed", sans-serif; font-weight: 600; font-size: 14px; letter-spacing: .12em; text-transform: uppercase; }
+  .stepper { display: inline-flex; align-items: center; border: 1px solid var(--paper-line); border-radius: 8px; overflow: hidden; background: #fff8e6; }
+  .stepper button { background: transparent; color: var(--ink); border: 0; border-radius: 0; padding: 8px 14px; font-size: 18px; text-transform: none; letter-spacing: 0; }
+  .stepper button:disabled { opacity: .3; }
+  .stepper output { min-width: 34px; text-align: center; font: 700 18px/1 "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; }
+  .prows { display: grid; gap: 8px; }
+  .prow {
+    display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; align-items: center;
+    padding: 10px; border: 1px solid var(--paper-line); border-radius: 6px; background: #fff8e6;
+  }
+  .prow input[type=text] {
+    grid-column: 1 / -1;
+    font: 500 15px "Barlow", sans-serif; color: var(--ink);
+    background: transparent; border: 0; border-bottom: 1px solid var(--paper-line); padding: 4px 2px;
+  }
+  .prow input[type=text]:focus { outline: none; border-bottom-color: var(--pink); }
+  .suitpick { display: flex; gap: 4px; }
+  .suitpick input { position: absolute; opacity: 0; pointer-events: none; }
+  .suitpick label {
+    width: 40px; height: 40px; display: grid; place-items: center; cursor: pointer;
+    font-size: 22px; border-radius: 6px; border: 1px solid var(--paper-line); background: var(--paper); color: var(--ink);
+  }
+  .suitpick label.red { color: var(--red); }
+  .suitpick input:checked + label { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .suitpick input:checked + label.red { background: var(--red); color: var(--paper); border-color: var(--red); }
+  .suitpick input:focus-visible + label { outline: 2px solid var(--pink); outline-offset: 1px; }
+  .amtbox { display: flex; align-items: center; gap: 6px; }
+  .amtbox input {
+    width: 58px; font: 700 18px "Barlow Condensed", sans-serif; text-align: center; font-variant-numeric: tabular-nums;
+    padding: 6px 4px; border: 1px solid var(--paper-line); border-radius: 6px; background: var(--paper); color: var(--ink);
+  }
+  .amtbox .pays { font-size: 13px; color: #6c6452; white-space: nowrap; }
+  .sliperr { margin: 0; min-height: 1.2em; font-size: 14px; color: var(--pink); }
+  .slip .go { width: 100%; background: var(--pink); border-color: var(--pink); color: var(--paper); }
+  @media (max-width: 420px) {
+    .prow { grid-template-columns: 1fr; }
+  }
+
+  /* Player picker on the slip */
+  .prow select {
+    grid-column: 1 / -1; width: 100%;
+    font: 500 15px "Barlow", sans-serif; color: var(--ink);
+    background: transparent; border: 0; border-bottom: 1px solid var(--paper-line); padding: 4px 0;
+  }
+  .prow select:focus { outline: none; border-bottom-color: var(--pink); }
+  .newp { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; }
+  .newp input[type=text] { flex: 1; min-width: 0; }
+  .newp button { padding: 8px 12px; font-size: 14px; background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .slipnote {
+    margin: 0; font-size: 14px; color: #4f4a3e;
+    background: #fff8e6; border: 1px dashed var(--paper-line); border-radius: 6px; padding: 8px 10px;
+  }
+
+  /* Link back to the home page */
+  .homelink {
+    display: inline-block; margin-bottom: 10px; text-decoration: none;
+    font-family: "Barlow Condensed", sans-serif; font-size: 15px; letter-spacing: .04em; color: var(--muted);
+  }
+  .homelink:hover { color: var(--text); }
+  .homelink:focus-visible { outline: 2px solid var(--card); outline-offset: 2px; border-radius: 2px; }
+
+  /* Shown when a result could not be saved */
+  .savenote {
+    position: fixed; z-index: 40; left: 50%; transform: translateX(-50%);
+    bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    width: max-content; max-width: calc(100% - 32px);
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 8px 8px 8px 14px; border-radius: 10px;
+    background: var(--felt-deep); border: 1px solid #e0726b; color: var(--text); font-size: 14px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.45);
+  }
+  .savenote[hidden] { display: none; }
+  .savenote span { flex: 1 1 180px; }
+  .savenote button { padding: 7px 12px; font-size: 14px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ace { transition: none; }
+    .ace.win, .trackcard.flip { animation: none; }
+    .final .rays, .final .stage.tense, .final.lost { animation: none; }
+    .flip3d { transition-duration: .01s; }
+  }
+</style>
+
+<div class="wrap">
+  <header>
+    <a class="homelink" href="/">← Home</a>
+    <h1>Horse Race</h1>
+    <p>The four aces race up the track, one step each time their suit is turned. The track cards stay face down and flip in order, as soon as every ace has reached that row. Each ↺ that flips lowers that by one, so after the first ↺ only three aces are needed.</p>
+    <div class="rules">
+      <span><span class="tag">−1</span> flipped suit moves back one step</span>
+      <span><span class="tag">↺</span> flipped suit goes back to the start</span>
+      <span><span class="tag">✓</span> at the finish, a check card of the same suit sends the leader back to the start</span>
+    </div>
+  </header>
+
+  <div class="table">
+    <div class="board" id="board" aria-label="Race track"></div>
+
+    <div class="panel">
+      <div class="piles">
+        <div class="pile">
+          <div class="card back" id="deckCard"></div>
+          <div class="cap" id="deckCount">39 left</div>
+        </div>
+        <div class="pile">
+          <div id="lastCard" class="card empty"></div>
+          <div class="cap">Last card</div>
+        </div>
+      </div>
+      <div class="status" id="status" aria-live="polite"></div>
+      <div class="buttons">
+        <button class="primary" id="turnBtn">Turn a card</button>
+        <button id="autoBtn" aria-pressed="false">Auto</button>
+        <button id="newBtn">New race</button>
+      </div>
+      <fieldset class="speed">
+        <legend>Speed</legend>
+        <div class="seg" id="speedSeg">
+          <input type="radio" name="speed" id="spd05" value="0.5"><label for="spd05">0.5×</label>
+          <input type="radio" name="speed" id="spd1" value="1" checked><label for="spd1">1×</label>
+          <input type="radio" name="speed" id="spd2" value="2"><label for="spd2">2×</label>
+          <input type="radio" name="speed" id="spd4" value="4"><label for="spd4">4×</label>
+        </div>
+      </fieldset>
+      <div>
+        <div class="logcap">Bets</div>
+        <ul class="bets" id="bets"></ul>
+      </div>
+      <div>
+        <div class="logcap">Race log</div>
+        <ul class="log" id="log"></ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="peek" id="peek" aria-live="polite">
+  <div class="stage"><div class="flip3d" id="peekFlip"><div class="card back"></div><div class="card face" id="peekFace"></div></div></div>
+  <div class="cap" id="peekCap"></div>
+  <div class="bar"><i></i></div>
+</div>
+
+<div class="final" id="final" role="dialog" aria-modal="true" aria-labelledby="finalTitle">
+  <div class="rays"></div>
+  <canvas id="confetti"></canvas>
+  <div class="inner">
+    <div class="eyebrow">Photo finish</div>
+    <h2 id="finalTitle">Final draw</h2>
+    <p class="sub" id="finalSub"></p>
+    <div class="duel">
+      <div class="card face" id="finalAce"></div>
+      <div class="vs">vs</div>
+      <div class="stage" id="finalStage"><div class="flip3d" id="finalFlip"><div class="card back"></div><div class="card face" id="finalFace"></div></div></div>
+    </div>
+    <div class="count" id="finalCount"></div>
+    <div class="result" id="finalResult" aria-live="assertive"></div>
+    <div class="payouts" id="finalPayouts"></div>
+    <div class="actions" id="finalActions"></div>
+  </div>
+</div>
+
+<div class="slipwrap" id="slipWrap" hidden>
+  <form class="slip" id="slip" role="dialog" aria-modal="true" aria-labelledby="slipTitle" novalidate>
+    <div class="top">
+      <h2 id="slipTitle">Betting slip</h2>
+      <span class="no" id="slipNo">Race 1</span>
+    </div>
+    <p class="hint">Each player picks a suit and a bet. Back the winning ace and you give out double your bet.</p>
+    <p class="slipnote" id="slipNote" hidden></p>
+    <div class="pcount">
+      <span class="lbl">Players</span>
+      <div class="stepper">
+        <button type="button" id="pMinus" aria-label="Fewer players">−</button>
+        <output id="pNum">2</output>
+        <button type="button" id="pPlus" aria-label="More players">+</button>
+      </div>
+    </div>
+    <div class="prows" id="pRows"></div>
+    <p class="sliperr" id="slipErr" aria-live="polite"></p>
+    <button type="submit" class="primary go">Start the race</button>
+  </form>
+</div>
+
+<div class="slipwrap" id="giveWrap" hidden>
+  <div class="slip give" id="give" role="dialog" aria-modal="true" aria-labelledby="giveTitle"></div>
+</div>
+
+<div class="savenote" id="saveNote" role="status" hidden>
+  <span id="saveMsg"></span>
+  <button type="button" id="saveRetry">Retry</button>
+  <button type="button" id="saveClose" aria-label="Dismiss">×</button>
+</div>
+
+<script>
+(function () {
+  const SUITS = ["H", "S", "D", "C"];
+  const SYM = { H: "♥", S: "♠", D: "♦", C: "♣" };
+  const NAME = { H: "Hearts", S: "Spades", D: "Diamonds", C: "Clubs" };
+  const ONE = { H: "heart", S: "spade", D: "diamond", C: "club" };
+  const RED = { H: true, D: true };
+  const RANKS = ["2","3","4","5","6","7","8","9","10","J","Q","K"];
+  const PATTERN = "-----1--1"; // row 1 (nearest start) to row 9
+  // Rows flip when this many aces have reached them. Each flipped ↺ lowers it by one.
+  const flipNeed = () => Math.max(1, SUITS.length - S.track.filter((t) => t.revealed && t.type === "1").length);
+  const ROWS = PATTERN.length;
+  const FINISH = ROWS + 1;
+  const PEEK_MS = 1000;
+
+  const $ = (id) => document.getElementById(id);
+  let speed = 1;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms / speed));
+  let S;            // game state
+  let auto = false; // auto mode on?
+  let busy = false; // a turn is animating
+  let gen = 0;      // bumps on New race so running animations stop
+  let raceNo = 0;
+  const MAX_PLAYERS = 12;
+  const NAME_MAX = 24;
+  const GAME = "horse-race";
+  const CHOICE = { H: "hearts", S: "spades", D: "diamonds", C: "clubs" };
+
+  // Players come from the server. If it can't be reached, names are typed in
+  // by hand and the race is not saved.
+  let roster = [];     // [{ id, name }] from /api/players
+  let online = false;  // was the roster loaded?
+  // Slip rows. Kept in memory between races, not in localStorage.
+  const blankRow = () => ({ id: null, name: "", suit: null, amount: 2, adding: false, draft: "" });
+  let players = [blankRow(), blankRow()];
+
+  async function api(method, url, body) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : {},
+        body: body ? JSON.stringify(body) : undefined,
+        signal: ctrl.signal,
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        const err = new Error((data && data.error) || `Server error ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  const byName = (a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+  async function loadRoster() {
+    try {
+      roster = (await api("GET", "/api/players")).sort(byName);
+      online = true;
+      // Forget picks of players that were deleted in the meantime.
+      for (const p of players) if (p.id && !roster.some((r) => r.id === p.id)) p.id = null;
+    } catch (e) {
+      online = false;
+    }
+  }
+  const rosterName = (id) => (roster.find((r) => r.id === id) || {}).name || "";
+  const rowName = (p, i) => (online ? rosterName(p.id) : p.name.trim()) || `Player ${i + 1}`;
+
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function newGame() {
+    gen++;
+    busy = false;
+    const deck = [];
+    for (const s of SUITS) for (const r of RANKS) deck.push({ r, s });
+    shuffle(deck);
+    const track = [];
+    for (let i = 0; i < ROWS; i++) track.push({ card: deck.pop(), type: PATTERN[i], revealed: false });
+    S = {
+      track, draw: deck, discard: [],
+      pos: { H: 0, S: 0, D: 0, C: 0 },
+      phase: "bet", leader: null, winner: null, last: null,
+      log: [], justFlipped: -1, bets: [], raceNo: ++raceNo,
+    };
+    setAuto(false);
+    hidePeek();
+    closeFinal();
+    $("giveWrap").hidden = true;
+    buildBoard();
+    render();
+    openSlip();
+  }
+
+  // ---------- Betting slip ----------
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  let slipLoading = false;
+  async function openSlip() {
+    const race = S;
+    $("slipNo").textContent = `Race ${S.raceNo}`;
+    $("slipErr").textContent = "";
+    $("slipNote").hidden = true;
+    $("pRows").innerHTML = `<p class="hint">Loading players…</p>`;
+    $("slipWrap").hidden = false;
+    slipLoading = true;
+    await loadRoster();
+    slipLoading = false;
+    if (S !== race || $("slipWrap").hidden) return;
+    buildRows();
+    const first = document.querySelector("#pRows select, #pRows input[type=text]");
+    if (first) first.focus();
+  }
+  function buildRows() {
+    $("pNum").textContent = players.length;
+    $("pMinus").disabled = players.length <= 1;
+    $("pPlus").disabled = players.length >= MAX_PLAYERS;
+    const note = $("slipNote");
+    note.hidden = online;
+    note.textContent = online ? "" : "The server can't be reached, so players can't be loaded. Type names instead. This race won't be saved.";
+    $("pRows").innerHTML = players.map((p, i) => {
+      const nm = esc(rowName(p, i));
+      // A player can only be on the slip once.
+      const taken = new Set(players.filter((q, j) => j !== i && q.id).map((q) => q.id));
+      const who = online ? `
+        <select id="pname${i}" aria-label="Player ${i + 1}">
+          <option value="" disabled ${p.id || p.adding ? "" : "selected"}>Choose a player…</option>
+          ${roster.map((r) => `<option value="${r.id}" ${p.id === r.id ? "selected" : ""} ${taken.has(r.id) ? "disabled" : ""}>${esc(r.name)}</option>`).join("")}
+          <option value="new" ${p.adding ? "selected" : ""}>+ New player…</option>
+        </select>
+        ${p.adding ? `<div class="newp">
+          <input type="text" id="pnew${i}" value="${esc(p.draft)}" maxlength="${NAME_MAX}" placeholder="New player's name" aria-label="New player's name" autocomplete="off">
+          <button type="button" data-add="${i}">Add</button>
+        </div>` : ""}`
+        : `<input type="text" id="pname${i}" value="${esc(p.name)}" maxlength="${NAME_MAX}" placeholder="Player ${i + 1}" aria-label="Player ${i + 1} name">`;
+      return `
+      <div class="prow" data-i="${i}">
+        ${who}
+        <div class="suitpick" role="radiogroup" aria-label="${nm} backs">
+          ${SUITS.map((s) => `<input type="radio" name="psuit${i}" id="ps${i}${s}" value="${s}" ${p.suit === s ? "checked" : ""}><label for="ps${i}${s}" class="${RED[s] ? "red" : ""}" title="${NAME[s]}">${SYM[s]}</label>`).join("")}
+        </div>
+        <div class="amtbox">
+          <input type="number" id="pamt${i}" min="1" max="99" step="1" inputmode="numeric" value="${p.amount}" aria-label="${nm} bet">
+          <span class="pays">win: give out ${p.amount * 2}</span>
+        </div>
+      </div>`;
+    }).join("");
+  }
+  $("pRows").addEventListener("input", (e) => {
+    const row = e.target.closest(".prow");
+    if (!row || e.target.tagName === "SELECT") return;
+    const i = Number(row.dataset.i), p = players[i];
+    if (e.target.id === `pnew${i}`) p.draft = e.target.value;
+    else if (e.target.type === "text") p.name = e.target.value;
+    else if (e.target.type === "radio") p.suit = e.target.value;
+    else if (e.target.type === "number") {
+      const v = Math.floor(Number(e.target.value));
+      if (v >= 1) p.amount = Math.min(99, v);
+      row.querySelector(".pays").textContent = `win: give out ${p.amount * 2}`;
+    }
+    $("slipErr").textContent = "";
+  });
+  $("pRows").addEventListener("change", (e) => {
+    if (e.target.tagName !== "SELECT") return;
+    const i = Number(e.target.closest(".prow").dataset.i), p = players[i];
+    p.adding = e.target.value === "new";
+    p.id = p.adding ? null : Number(e.target.value) || null;
+    $("slipErr").textContent = "";
+    buildRows();
+    const next = p.adding ? $(`pnew${i}`) : $(`pname${i}`);
+    if (next) next.focus();
+  });
+  $("pRows").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-add]");
+    if (b) addPlayer(Number(b.dataset.add));
+  });
+  $("pRows").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !e.target.id.startsWith("pnew")) return;
+    e.preventDefault(); // don't submit the slip
+    addPlayer(Number(e.target.closest(".prow").dataset.i));
+  });
+  async function addPlayer(i) {
+    const p = players[i];
+    const name = p.draft.trim();
+    if (!name) { $("slipErr").textContent = "Type a name for the new player."; return; }
+    const btn = $("pRows").querySelector(`[data-add="${i}"]`);
+    if (btn) btn.disabled = true;
+    try {
+      // Returns the existing player if the name is taken, ignoring case.
+      const made = await api("POST", "/api/players", { name });
+      if (!roster.some((r) => r.id === made.id)) roster = [...roster, made].sort(byName);
+      if (players.some((q, j) => j !== i && q.id === made.id)) {
+        $("slipErr").textContent = `${made.name} is already on the slip.`;
+        if (btn) btn.disabled = false;
+        return;
+      }
+      Object.assign(p, { id: made.id, adding: false, draft: "" });
+      buildRows();
+      const pick = $(`pname${i}`);
+      if (pick) pick.focus();
+    } catch (err) {
+      $("slipErr").textContent = err.status ? err.message : "Couldn't reach the server. Try again.";
+      if (btn) btn.disabled = false;
+    }
+  }
+  $("pMinus").addEventListener("click", () => {
+    if (players.length > 1 && !slipLoading) { players.pop(); buildRows(); }
+  });
+  $("pPlus").addEventListener("click", () => {
+    if (players.length < MAX_PLAYERS && !slipLoading) { players.push(blankRow()); buildRows(); }
+  });
+  $("slip").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (slipLoading) return;
+    if (online) {
+      const none = players.findIndex((p) => !p.id);
+      if (none >= 0) {
+        $("slipErr").textContent = `Choose a player in row ${none + 1}, or add a new one.`;
+        return;
+      }
+    }
+    const missing = players.findIndex((p) => !p.suit);
+    if (missing >= 0) {
+      $("slipErr").textContent = `${rowName(players[missing], missing)} still needs to pick a suit.`;
+      return;
+    }
+    S.bets = players.map((p, i) => ({ id: online ? p.id : null, name: rowName(p, i), suit: p.suit, amount: p.amount }));
+    S.phase = "race";
+    $("slipWrap").hidden = true;
+    render();
+    $("turnBtn").focus();
+  });
+
+  // ---------- Saving results ----------
+  // Each race keeps its own save state. Requests for one race run one after
+  // another, so a slow request never overwrites a newer give-out.
+  const unsaved = new Set();
+  const saveState = (race) => race.save || (race.save = {
+    id: null, offline: !race.bets.every((b) => b.id), chain: Promise.resolve(),
+    drinks: null, sentDrinks: null,
+  });
+  function persist(race) {
+    const s = saveState(race);
+    if (s.offline) { unsaved.add(race); updateSaveNote(); return; }
+    s.chain = s.chain.then(async () => {
+      try {
+        if (!s.id) {
+          const r = await api("POST", "/api/sessions", {
+            game: GAME,
+            winner: CHOICE[race.winner],
+            bets: race.bets.map((b) => ({ player_id: b.id, choice: CHOICE[b.suit], amount: b.amount })),
+          });
+          s.id = r.id;
+        }
+        const drinks = s.drinks;
+        if (drinks !== null && drinks !== s.sentDrinks) {
+          await api("PUT", `/api/sessions/${s.id}/drinks`, { drinks: JSON.parse(drinks) });
+          s.sentDrinks = drinks;
+        }
+        unsaved.delete(race);
+      } catch (err) {
+        unsaved.add(race);
+      }
+      updateSaveNote();
+    });
+  }
+  // Saves the give-out. Called each time the totals are shown, so going back and
+  // changing it replaces what was saved. Skipping it saves no drinks.
+  function persistDrinks(race) {
+    const list = [];
+    race.give.winners.forEach((w, step) => {
+      for (const [r, n] of Object.entries(race.give.alloc[step])) {
+        if (n > 0) list.push({ giver_id: race.bets[w].id, receiver_id: race.bets[r].id, sips: n });
+      }
+    });
+    saveState(race).drinks = JSON.stringify(list);
+    persist(race);
+  }
+  function updateSaveNote() {
+    const list = [...unsaved].sort((a, b) => a.raceNo - b.raceNo);
+    if (!list.length) { $("saveNote").hidden = true; return; }
+    const offline = list.every((r) => r.save.offline);
+    const which = list.length === 1 ? `Race ${list[0].raceNo} was` : `Races ${list.map((r) => r.raceNo).join(", ")} were`;
+    $("saveMsg").textContent = offline
+      ? `${which} played without the server and not saved.`
+      : `${which} not saved. The server didn't answer.`;
+    $("saveRetry").hidden = offline;
+    $("saveNote").hidden = false;
+  }
+  $("saveRetry").addEventListener("click", () => {
+    for (const race of unsaved) if (!race.save.offline) persist(race);
+  });
+  $("saveClose").addEventListener("click", () => { unsaved.clear(); updateSaveNote(); });
+
+  // ---------- Give-out screen ----------
+  const PAL = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#4a3aa7", "#e34948"];
+  const colorOf = (i) => (i < PAL.length ? PAL[i] : null); // players 9+ get a texture instead
+  const swatch = (i) => `<span class="sw ${colorOf(i) ? "" : "tex"}" style="${colorOf(i) ? "background:" + colorOf(i) : ""}"></span>`;
+
+  function openGive() {
+    if (S.phase !== "over") return;
+    if (!S.give) {
+      const winners = S.bets.map((b, i) => (b.suit === S.winner ? i : -1)).filter((i) => i >= 0);
+      S.give = { winners, step: 0, alloc: winners.map(() => ({})), done: false };
+    }
+    $("giveWrap").hidden = false;
+    renderGive();
+  }
+  function closeGive() { $("giveWrap").hidden = true; render(); }
+
+  function evenSplit(alloc, total) {
+    const keys = Object.keys(alloc).map(Number).sort((a, b) => a - b);
+    const k = keys.length;
+    if (!k) return;
+    const base = Math.floor(total / k), rem = total % k;
+    keys.forEach((key, j) => (alloc[key] = base + (j < rem ? 1 : 0)));
+  }
+
+  function totalsReceived() {
+    const t = S.bets.map(() => ({ sum: 0, from: [] }));
+    S.give.winners.forEach((w, s) => {
+      for (const [r, n] of Object.entries(S.give.alloc[s])) {
+        if (n > 0) { t[r].sum += n; t[r].from.push(`${esc(S.bets[w].name)} ${n}`); }
+      }
+    });
+    return t;
+  }
+
+  function renderGive() {
+    const g = S.give, box = $("give");
+    if (g.step >= g.winners.length) return renderSummary();
+    const w = g.winners[g.step], giver = S.bets[w];
+    const total = giver.amount * 2;
+    const alloc = g.alloc[g.step];
+    const others = S.bets.map((_, i) => i).filter((i) => i !== w);
+    const sel = Object.keys(alloc).map(Number).sort((a, b) => a - b);
+    const used = sel.reduce((s, i) => s + alloc[i], 0);
+    const left = total - used;
+    const last = g.step === g.winners.length - 1;
+    const nextLabel = last ? "See totals" : `Next: ${esc(S.bets[g.winners[g.step + 1]].name)}`;
+
+    const segs = sel.filter((i) => alloc[i] > 0).map((i) => {
+      const pct = (alloc[i] / total) * 100;
+      return `<div class="seg-fill ${colorOf(i) ? "" : "tex"}" style="flex:${alloc[i]} 1 0;${colorOf(i) ? "background:" + colorOf(i) : ""}" title="${esc(S.bets[i].name)}: ${alloc[i]}">${pct >= 9 ? alloc[i] : ""}</div>`;
+    }).join("") + (left > 0 ? `<div class="seg-fill left" style="flex:${left} 1 0" title="${left} not given out yet">${(left / total) * 100 >= 14 ? left + " left" : ""}</div>` : "");
+
+    box.innerHTML = `
+      <div class="top">
+        <h2 id="giveTitle">Give out</h2>
+        <span class="no">Winner ${g.step + 1} of ${g.winners.length}</span>
+      </div>
+      <p class="lead"><strong>${esc(giver.name)}</strong> backed <span class="${RED[giver.suit] ? "red" : ""}">${SYM[giver.suit]}</span> with ${giver.amount} and gives out <strong>${total}</strong>.</p>
+      <h3>Who drinks?</h3>
+      <div class="chips">
+        ${others.map((i) => `<button type="button" class="chip" data-r="${i}" aria-pressed="${i in alloc}">${swatch(i)}${esc(S.bets[i].name)}</button>`).join("")}
+        ${others.length > 1 ? `<button type="button" class="chip all" data-all="1">Everyone</button>` : ""}
+      </div>
+      ${sel.length ? `
+        <h3>Split</h3>
+        <div class="alloc" role="img" aria-label="${sel.map((i) => `${esc(S.bets[i].name)} ${alloc[i]}`).join(", ")}${left ? `, ${left} left` : ""}">${segs}</div>
+        <div class="scale"><span>0</span><span>${total}</span></div>
+        <div class="arows">
+          ${sel.map((i) => `
+            <div class="arow">${swatch(i)}<span class="nm">${esc(S.bets[i].name)}</span>
+              <div class="stepper">
+                <button type="button" data-dec="${i}" aria-label="One less for ${esc(S.bets[i].name)}" ${alloc[i] <= 0 ? "disabled" : ""}>−</button>
+                <output>${alloc[i]}</output>
+                <button type="button" data-inc="${i}" aria-label="One more for ${esc(S.bets[i].name)}" ${left <= 0 ? "disabled" : ""}>+</button>
+              </div>
+            </div>`).join("")}
+        </div>
+        <p class="leftnote ${left === 0 ? "ok" : ""}">${left === 0 ? `All ${total} given out.` : `${left} of ${total} still to give out.`}</p>
+      ` : `<p class="leftnote">Pick one or more players to split ${total} between them.</p>`}
+      <div class="acts">
+        ${g.step > 0 ? `<button type="button" class="ghost" data-act="back">Back</button>` : ""}
+        ${sel.length > 1 ? `<button type="button" class="ghost" data-act="even">Split evenly</button>` : ""}
+        <button type="button" class="primary go" data-act="next" ${left > 0 ? "disabled" : ""}>${nextLabel}</button>
+      </div>`;
+  }
+
+  function renderSummary() {
+    const g = S.give;
+    g.done = true;
+    persistDrinks(S);
+    const t = totalsReceived();
+    const rows = t.map((x, i) => ({ i, ...x })).filter((x) => x.sum > 0).sort((a, b) => b.sum - a.sum);
+    const max = Math.max(1, ...rows.map((r) => r.sum));
+    $("give").innerHTML = `
+      <div class="top">
+        <h2 id="giveTitle">Drinks</h2>
+        <span class="no">Race ${S.raceNo} totals</span>
+      </div>
+      ${rows.length ? `<div class="sumlist" role="table" aria-label="Drinks per player">
+        ${rows.map((r) => `
+          <div class="sumrow" role="row">
+            <span class="nm" role="rowheader">${esc(S.bets[r.i].name)}</span>
+            <span class="sumbar" role="cell"><i style="width:calc((100% - 34px) * ${r.sum / max})"></i><b>${r.sum}</b></span>
+            <span class="from">from ${r.from.join(" · ")}</span>
+          </div>`).join("")}
+      </div>` : `<p class="leftnote">No drinks were given out.</p>`}
+      <div class="acts">
+        <button type="button" class="ghost" data-act="back">Back</button>
+        <button type="button" class="ghost" data-act="close">View board</button>
+        <button type="button" class="primary go" data-act="new">New race</button>
+      </div>`;
+    render();
+  }
+
+  $("give").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b || b.disabled) return;
+    const g = S.give;
+    const total = g.step < g.winners.length ? S.bets[g.winners[g.step]].amount * 2 : 0;
+    const alloc = g.alloc[g.step];
+    if (b.dataset.r !== undefined) {
+      const r = Number(b.dataset.r);
+      if (r in alloc) delete alloc[r]; else alloc[r] = 0;
+      evenSplit(alloc, total);
+    } else if (b.dataset.all) {
+      const w = g.winners[g.step];
+      const others = S.bets.map((_, i) => i).filter((i) => i !== w);
+      const allOn = others.every((i) => i in alloc);
+      for (const k of Object.keys(alloc)) delete alloc[k];
+      if (!allOn) others.forEach((i) => (alloc[i] = 0));
+      evenSplit(alloc, total);
+    } else if (b.dataset.inc !== undefined) {
+      alloc[b.dataset.inc]++;
+    } else if (b.dataset.dec !== undefined) {
+      alloc[b.dataset.dec]--;
+    } else if (b.dataset.act === "even") {
+      evenSplit(alloc, total);
+    } else if (b.dataset.act === "next") {
+      g.step++;
+    } else if (b.dataset.act === "back") {
+      g.step = Math.min(g.step, g.winners.length) - 1;
+      g.done = false;
+    } else if (b.dataset.act === "close") {
+      return closeGive();
+    } else if (b.dataset.act === "new") {
+      $("giveWrap").hidden = true;
+      return newGame();
+    }
+    const keep = b.dataset.inc ?? b.dataset.dec;
+    renderGive();
+    if (keep !== undefined) {
+      const again = $("give").querySelector(`[data-${b.dataset.inc !== undefined ? "inc" : "dec"}="${keep}"]`);
+      if (again && !again.disabled) again.focus();
+    }
+  });
+
+  function payoutsHTML(winner) {
+    const w = S.bets.filter((b) => b.suit === winner);
+    if (!S.bets.length) return "";
+    if (!w.length) return `<div class="none">Nobody backed ${SYM[winner]}. No one gives out anything this race.</div>`;
+    return w.map((b) => `<div class="row"><span class="n">${esc(b.name)}</span> gives out <span class="x">${b.amount * 2}</span></div>`).join("");
+  }
+
+  const label = (c) => `<span class="suit ${RED[c.s] ? "red" : ""}">${c.r}${SYM[c.s]}</span>`;
+  const suitTxt = (s) => `<span class="suit ${RED[s] ? "red" : ""}">${SYM[s]}</span>`;
+  function log(html) { S.log.unshift(html); S.log.length = Math.min(S.log.length, 8); }
+
+  function cardFace(c, ace) {
+    const r = ace ? "A" : c.r;
+    return `<span class="r">${r}</span><span class="s">${SYM[c.s]}</span><span class="s2">${SYM[c.s]}</span>`;
+  }
+  function paintFace(el, c, ace) {
+    el.className = `card face ${RED[c.s] ? "red" : ""}`;
+    el.innerHTML = cardFace(c, ace);
+  }
+
+  // ---------- Peek window (auto mode, 1 second per card) ----------
+  async function peek(card, caption) {
+    const my = gen;
+    const box = $("peek"), flip = $("peekFlip");
+    paintFace($("peekFace"), card);
+    $("peekCap").innerHTML = caption;
+    flip.classList.remove("flipped");
+    box.classList.remove("show");
+    void box.offsetWidth; // restart the timer bar
+    box.classList.add("show");
+    await sleep(120);
+    flip.classList.add("flipped");
+    await sleep(PEEK_MS - 120);
+    if (my !== gen) return false;
+    hidePeek();
+    return true;
+  }
+  function hidePeek() { $("peek").classList.remove("show"); }
+
+  // ---------- Final draw (full screen) ----------
+  let confettiStop = null;
+  function closeFinal() {
+    const f = $("final");
+    f.classList.remove("show", "won", "lost");
+    if (confettiStop) confettiStop();
+    $("finalActions").innerHTML = "";
+  }
+
+  async function finalDraw(card, lead) {
+    const my = gen;
+    const f = $("final");
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    f.classList.remove("won", "lost");
+    paintFace($("finalAce"), { s: lead }, true);
+    paintFace($("finalFace"), card);
+    $("finalFlip").classList.remove("flipped");
+    $("finalStage").classList.remove("tense");
+    $("finalSub").innerHTML = `The Ace of ${NAME[lead]} ${suitTxt(lead)} crossed the finish line. If the next card is a ${ONE[lead]}, it goes all the way back to the start.`;
+    const res = $("finalResult");
+    res.className = "result";
+    res.textContent = "";
+    $("finalActions").innerHTML = "";
+    $("finalPayouts").innerHTML = "";
+    const count = $("finalCount");
+    count.textContent = "";
+    f.classList.add("show");
+    await sleep(700);
+
+    // countdown while the card shakes
+    $("finalStage").classList.add("tense");
+    for (const n of ["3", "2", "1"]) {
+      if (my !== gen) return null;
+      count.textContent = n;
+      count.classList.remove("pop"); void count.offsetWidth; count.classList.add("pop");
+      await sleep(800);
+    }
+    if (my !== gen) return null;
+    count.textContent = "";
+    $("finalStage").classList.remove("tense");
+    $("finalFlip").classList.add("flipped");
+    await sleep(520);
+    if (my !== gen) return null;
+
+    const match = card.s === lead;
+    if (match) {
+      res.innerHTML = `${label(card)}! Back to the start!`;
+      f.classList.add("lost");
+    } else {
+      res.innerHTML = `Ace of ${NAME[lead]} wins!`;
+      $("finalPayouts").innerHTML = payoutsHTML(lead);
+      f.classList.add("won");
+      if (!reduce) confetti();
+    }
+    res.classList.add("slam");
+    await sleep(600);
+    if (my !== gen) return null;
+
+    // wait for the player (or a few seconds in auto mode after a send-back)
+    return new Promise((resolve) => {
+      const acts = $("finalActions");
+      let timer = null;
+      const done = () => { clearTimeout(timer); closeFinal(); resolve(match); };
+      if (match) {
+        acts.innerHTML = `<button class="primary" id="finalGo">Continue the race</button>`;
+        $("finalGo").onclick = done;
+        $("finalGo").focus();
+        if (auto) timer = setTimeout(done, 2600 / speed);
+      } else {
+        const canGive = S.bets.length > 1 && S.bets.some((b) => b.suit === lead);
+        if (canGive) {
+          acts.innerHTML = `<button class="primary" id="finalGive">Give out</button><button id="finalBoard">View board</button>`;
+          $("finalGive").onclick = () => { done(); setTimeout(openGive, 0); };
+          $("finalGive").focus();
+        } else {
+          acts.innerHTML = `<button class="primary" id="finalNew">New race</button><button id="finalBoard">View board</button>`;
+          $("finalNew").onclick = () => { done(); newGame(); };
+          $("finalNew").focus();
+        }
+        $("finalBoard").onclick = done;
+      }
+    });
+  }
+
+  function confetti() {
+    const cv = $("confetti");
+    const ctx = cv.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    const W = cv.clientWidth, H = cv.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const cols = ["#d9aa4c", "#f5f1e6", "#b3302a", "#1c1a17", "#e0c27a"];
+    const syms = ["♥", "♠", "♦", "♣"];
+    const parts = [];
+    for (let i = 0; i < 160; i++) {
+      const fromLeft = i % 2 === 0;
+      parts.push({
+        x: fromLeft ? -10 : W + 10,
+        y: H * (0.55 + Math.random() * 0.3),
+        vx: (fromLeft ? 1 : -1) * (4 + Math.random() * 8),
+        vy: -(8 + Math.random() * 10),
+        r: Math.random() * Math.PI, vr: (Math.random() - .5) * .3,
+        size: 6 + Math.random() * 8,
+        c: cols[i % cols.length],
+        sym: i % 5 === 0 ? syms[i % 4] : null,
+      });
+    }
+    let raf, t0 = performance.now(), running = true;
+    function frame(t) {
+      if (!running) return;
+      ctx.clearRect(0, 0, W, H);
+      for (const p of parts) {
+        p.vy += 0.25; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r);
+        ctx.fillStyle = p.c;
+        if (p.sym) { ctx.font = `${p.size * 2.2}px serif`; ctx.fillText(p.sym, 0, 0); }
+        else ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+        ctx.restore();
+      }
+      if (t - t0 < 5000) raf = requestAnimationFrame(frame);
+      else ctx.clearRect(0, 0, W, H);
+    }
+    raf = requestAnimationFrame(frame);
+    confettiStop = () => { running = false; cancelAnimationFrame(raf); ctx.clearRect(0, 0, W, H); confettiStop = null; };
+  }
+
+  // ---------- Game flow ----------
+  function takeCard() {
+    if (!S.draw.length) {
+      S.draw = shuffle(S.discard);
+      S.discard = [];
+      log("Deck ran out. The turned cards are reshuffled.");
+    }
+    const c = S.draw.pop();
+    S.discard.push(c);
+    return c;
+  }
+
+  // Next row to flip, in order: the lowest face-down row, once enough aces stand on it or above it.
+  function nextFlipRow() {
+    for (let row = 1; row <= ROWS; row++) {
+      if (S.track[row - 1].revealed) continue;
+      const reached = SUITS.filter((s) => S.pos[s] >= row).length;
+      return reached >= flipNeed() ? row : 0;
+    }
+    return 0;
+  }
+
+  async function turn(animated) {
+    if (busy || S.phase === "over" || S.phase === "bet") return;
+    busy = true;
+    const my = gen;
+    S.justFlipped = -1;
+    render();
+    const c = takeCard();
+
+    if (S.phase === "check") {
+      const lead = S.leader, race = S;
+      S.last = c;
+      const match = await finalDraw(c, lead);
+      // The race is decided, so save it now. "New race" on the result screen
+      // replaces S before the code below runs.
+      if (match === false) {
+        race.winner = lead;
+        persist(race);
+      }
+      if (my !== gen) return;
+      if (match) {
+        S.pos[lead] = 0;
+        S.phase = "race";
+        S.leader = null;
+        log(`Check card ${label(c)} matches. ${suitTxt(lead)} is sent back to the start.`);
+      } else {
+        S.phase = "over";
+        S.winner = lead;
+        S.leader = null;
+        log(`Check card ${label(c)} is not a ${ONE[lead]}. ${suitTxt(lead)} wins!`);
+        setAuto(false);
+      }
+      busy = false;
+      render();
+      return;
+    }
+
+    if (animated) {
+      const ok = await peek(c, `${label(c)} turned — ${suitTxt(c.s)} moves up`);
+      if (!ok || my !== gen) return;
+    }
+    S.last = c;
+    S.pos[c.s] = Math.min(FINISH, S.pos[c.s] + 1);
+    log(`${label(c)} turned: ${suitTxt(c.s)} moves to ${S.pos[c.s] === FINISH ? "the finish" : "row " + S.pos[c.s]}.`);
+    render();
+
+    // Flip track cards one by one
+    let row;
+    while ((row = nextFlipRow())) {
+      const t = S.track[row - 1];
+      const s = t.card.s;
+      if (animated) {
+        await sleep(450);
+        if (my !== gen) return;
+        const what = t.type === "-" ? "back one step" : "back to the start";
+        const ok = await peek(t.card, `Row ${row} flips ${label(t.card)} — ${suitTxt(s)} goes ${what}`);
+        if (!ok || my !== gen) return;
+      }
+      t.revealed = true;
+      S.justFlipped = row - 1;
+      if (t.type === "-") {
+        S.pos[s] = Math.max(0, S.pos[s] - 1);
+        log(`Row ${row} flips ${label(t.card)}: ${suitTxt(s)} steps back one.`);
+      } else {
+        S.pos[s] = 0;
+        log(`Row ${row} flips ${label(t.card)}: ${suitTxt(s)} goes back to the start.`);
+      }
+      render();
+    }
+
+    const atFinish = SUITS.find((x) => S.pos[x] === FINISH);
+    if (atFinish) {
+      S.phase = "check";
+      S.leader = atFinish;
+    }
+    busy = false;
+    render();
+  }
+
+  async function autoLoop() {
+    const my = gen;
+    while (auto && my === gen && S.phase !== "over") {
+      await turn(true);
+      if (!auto || my !== gen) break;
+      await sleep(S.phase === "check" ? 900 : 450);
+    }
+  }
+
+  function setAuto(on) {
+    auto = on;
+    const a = $("autoBtn");
+    if (a) { a.setAttribute("aria-pressed", String(on)); a.textContent = on ? "Stop auto" : "Auto"; }
+  }
+  function toggleAuto() {
+    if (auto) { setAuto(false); render(); return; }
+    if (S.phase === "over" || S.phase === "bet") return;
+    setAuto(true);
+    render();
+    autoLoop();
+  }
+
+  // ---------- Rendering ----------
+  function buildBoard() {
+    const b = $("board");
+    let html = "";
+    // grid row 1 = finish, rows 2..10 = track rows 9..1, row 11 = start
+    html += `<div class="rowlabel end" style="grid-row:1">FINISH</div>`;
+    for (let row = ROWS; row >= 1; row--) {
+      const gr = FINISH - row + 1;
+      const type = PATTERN[row - 1];
+      html += `<div class="rowlabel" style="grid-row:${gr}" title="${type === "-" ? "Back one step" : "Back to start. Later rows need one ace fewer to flip"}">${type === "-" ? "−1" : "↺"}</div>`;
+      html += `<div class="card trackcard" id="t${row - 1}" style="grid-row:${gr}"></div>`;
+      for (let l = 0; l < 4; l++) html += `<div class="slot" style="grid-row:${gr};grid-column:${l + 3}"></div>`;
+    }
+    html += `<div class="rowlabel end" style="grid-row:11">START</div>`;
+    html += `<div class="finishline"></div><div class="startline"></div>`;
+    SUITS.forEach((s, i) => {
+      html += `<div class="card face ace ${RED[s] ? "red" : ""}" id="ace${s}" style="--lane:${i};--p:0" aria-label="Ace of ${NAME[s]}">${cardFace({ s }, true)}</div>`;
+    });
+    b.innerHTML = html;
+  }
+
+  function render() {
+    S.track.forEach((t, i) => {
+      const el = $("t" + i);
+      if (t.revealed) {
+        el.className = `card trackcard face ${RED[t.card.s] ? "red" : ""}${i === S.justFlipped ? " flip" : ""}`;
+        el.innerHTML = cardFace(t.card);
+        el.setAttribute("aria-label", `Row ${i + 1}: ${t.card.r} of ${NAME[t.card.s]}`);
+      } else {
+        el.className = "card trackcard back";
+        el.innerHTML = "";
+        el.setAttribute("aria-label", `Row ${i + 1}: face down`);
+      }
+    });
+    SUITS.forEach((s) => {
+      const el = $("ace" + s);
+      el.style.setProperty("--p", S.pos[s]);
+      el.classList.toggle("lead", S.phase === "check" && S.leader === s);
+      el.classList.toggle("win", S.winner === s);
+    });
+
+    const last = $("lastCard");
+    if (S.last) paintFace(last, S.last);
+    else { last.className = "card empty"; last.innerHTML = ""; }
+    const n = S.draw.length;
+    $("deckCount").textContent = `${n} left`;
+    $("deckCard").className = n ? "card back" : "card empty";
+
+    const st = $("status");
+    st.classList.toggle("win", S.phase === "over");
+    const btn = $("turnBtn");
+    if (S.phase === "bet") {
+      st.innerHTML = `<strong>Place your bets.</strong><br>Fill in the betting slip to start race ${S.raceNo}.`;
+      btn.textContent = "Turn a card";
+      btn.disabled = true;
+    } else if (S.phase === "over") {
+      const w = S.bets.filter((b) => b.suit === S.winner);
+      const pay = w.length ? w.map((b) => `${esc(b.name)} gives out ${b.amount * 2}`).join(", ") + "." : "Nobody backed the winner.";
+      const canGive = w.length && S.bets.length > 1;
+      st.innerHTML = `<strong>Ace of ${NAME[S.winner]} ${SYM[S.winner]} wins the race.</strong><br>${pay} Press New race to bet again.`
+        + (canGive ? `<br><button type="button" class="linkbtn" data-open-give="1">${S.give && S.give.done ? "Show drinks" : "Give out"}</button>` : "");
+      btn.textContent = "Race over";
+      btn.disabled = true;
+    } else if (S.phase === "check") {
+      st.innerHTML = `<strong>${SYM[S.leader]} ${NAME[S.leader]} crossed the finish line.</strong><br>Turn the final card. If it is ${SYM[S.leader]}, the ace goes back to the start.`;
+      btn.textContent = "Final draw";
+      btn.disabled = busy || auto;
+    } else {
+      st.innerHTML = S.log.length
+        ? `Leading: <strong>${leaders()}</strong>. Next row flips when <strong>${flipNeed()} aces</strong> reach it.`
+        : `All four aces are at the start. Turn a card to begin the race.`;
+      btn.textContent = "Turn a card";
+      btn.disabled = busy || auto;
+    }
+    $("autoBtn").disabled = S.phase === "over" || S.phase === "bet";
+    $("bets").innerHTML = S.bets.length
+      ? S.bets.map((b, i) => {
+          const cls = S.phase === "over" ? (b.suit === S.winner ? "won" : "lost") : "";
+          const got = S.give && S.give.done ? totalsReceived()[i].sum : 0;
+          const parts = [cls === "won" ? `gives out ${b.amount * 2}` : `bet ${b.amount}`];
+          if (got) parts.push(`drinks ${got}`);
+          const amt = parts.join(" · ");
+          return `<li class="${cls}"><span class="sy ${RED[b.suit] ? "red" : ""}">${SYM[b.suit]}</span><span>${esc(b.name)}</span><span class="amt">${amt}</span></li>`;
+        }).join("")
+      : `<li><span></span><span style="color:var(--muted)">No bets yet</span><span></span></li>`;
+    $("log").innerHTML = S.log.map((l) => `<li>${l}</li>`).join("");
+  }
+
+  function leaders() {
+    const max = Math.max(...SUITS.map((s) => S.pos[s]));
+    return SUITS.filter((s) => S.pos[s] === max).map((s) => SYM[s]).join(" ") + ` (row ${max})`;
+  }
+
+  $("turnBtn").addEventListener("click", () => turn(false));
+  $("status").addEventListener("click", (e) => { if (e.target.closest("[data-open-give]")) openGive(); });
+  $("autoBtn").addEventListener("click", toggleAuto);
+  $("newBtn").addEventListener("click", newGame);
+
+  function setSpeed(v) {
+    speed = [0.5, 1, 2, 4].includes(v) ? v : 1;
+    document.documentElement.style.setProperty("--spd", speed);
+    const r = document.querySelector(`#speedSeg input[value="${speed}"]`);
+    if (r) r.checked = true;
+    try { localStorage.setItem("horseRaceSpeed", String(speed)); } catch (e) {}
+  }
+  $("speedSeg").addEventListener("change", (e) => setSpeed(Number(e.target.value)));
+  try { setSpeed(Number(localStorage.getItem("horseRaceSpeed")) || 1); } catch (e) { setSpeed(1); }
+
+  newGame();
+})();
+</script>
+
+</body></html>
