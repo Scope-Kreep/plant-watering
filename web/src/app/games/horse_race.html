@@ -465,7 +465,7 @@
   <header>
     <a class="homelink" href="/">← Home</a>
     <h1>Horse Race</h1>
-    <p>The four aces race up the track, one step each time their suit is turned. The track cards stay face down and flip in order, as soon as every ace has reached that row. Each ↺ that flips lowers that by one, so after the first ↺ only three aces are needed.</p>
+    <p>The four aces race up the track, one step each time their suit is turned. The track cards stay face down and flip in order, as soon as enough aces have reached that row: all four aces at first, three once the first ↺ has flipped, and two once the second ↺ has flipped.</p>
     <div class="rules">
       <span><span class="tag">−1</span> flipped suit moves back one step</span>
       <span><span class="tag">↺</span> flipped suit goes back to the start</span>
@@ -579,7 +579,7 @@
   const ONE = { H: "heart", S: "spade", D: "diamond", C: "club" };
   const RED = { H: true, D: true };
   const RANKS = ["2","3","4","5","6","7","8","9","10","J","Q","K"];
-  const PATTERN = "-----1--1"; // row 1 (nearest start) to row 9
+  const PATTERN = "--1--1--1"; // row 1 (nearest start) to row 9
   // Rows flip when this many aces have reached them. Each flipped ↺ lowers it by one.
   const flipNeed = () => Math.max(1, SUITS.length - S.track.filter((t) => t.revealed && t.type === "1").length);
   const ROWS = PATTERN.length;
