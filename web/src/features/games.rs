@@ -91,15 +91,19 @@ pub const GAMES: &[Game] = &[
         title: "Higher or Lower",
         description: "Beat the dealer three times in a row, then let the pot double for as long as you dare. Every miss is yours to drink.",
         path: "/games/higher-or-lower",
-        // One bet per turn: the player is out to stop with a pot. The turn
-        // either ends that way or the game is ended before they stop.
+        // One bet per try at three in a row: the player is out to stop with
+        // a pot. A try is "stopped" when they do, "ended" while it is going
+        // and after a miss, and "quit" when the game is ended during a try
+        // that was not the player's first in the turn.
         choices: &["stopped"],
-        outcomes: &["stopped", "ended"],
+        outcomes: &["stopped", "ended", QUIT],
         payout: Payout::Pot,
+        // Every try at three in a row is one game: a miss or an unfinished
+        // try is a loss, stopping is a win.
         unit: Unit {
-            one: "turn",
-            many: "turns",
-            heading: "Turns",
+            one: "try",
+            many: "tries",
+            heading: "Tries",
         },
         show_best: true,
     },
@@ -108,6 +112,9 @@ pub const GAMES: &[Game] = &[
 pub fn game(slug: &str) -> Option<&'static Game> {
     GAMES.iter().find(|g| g.slug == slug)
 }
+
+/// The outcome of a try in a pot game that was given up when the game ended.
+const QUIT: &str = "quit";
 
 pub const NAME_MAX_CHARS: usize = 24;
 pub const MAX_BET: u32 = 99;
@@ -742,6 +749,17 @@ pub async fn change_tab(
     }))
 }
 
+/// The tries in a session of a pot game, each one game won or lost. Every
+/// miss is a lost try. Stopping is a won try, and giving up a try when the
+/// game ends is a lost one. A try without either, such as a first try when
+/// the game was ended, does not count.
+///
+/// Sessions stored before each try got its own hold a whole turn with
+/// several misses; newer ones hold one try each. Both count the same way.
+fn tries(won: bool, quit: bool, misses: u32) -> u32 {
+    misses + u32::from(won) + u32::from(quit)
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Line {
     pub player_id: u64,
@@ -774,6 +792,7 @@ impl Line {
 }
 
 pub struct Table {
+    /// Games played: races, or tries in a pot game.
     pub sessions: u32,
     /// Every sip drunk: given out and penalties.
     pub sips: u32,
@@ -805,6 +824,27 @@ pub async fn stats(db: &mut Db) -> Result<Stats> {
             .and_then(|slug| game(slug))
             .map_or(Payout::DoubleBet, |g| g.payout)
     };
+    let quit: std::collections::HashSet<u64> = sessions
+        .iter()
+        .filter(|s| s.winner == QUIT)
+        .map(|s| s.id)
+        .collect();
+    let mut misses_of: HashMap<(u64, u64), u32> = HashMap::new();
+    for p in &penalties {
+        *misses_of.entry((p.session_id, p.player_id)).or_default() += 1;
+    }
+    // How many games a bet stands for: one, or every try in a pot game.
+    let played_of = |b: &Bet| match payout_of(b.session_id) {
+        Payout::DoubleBet => 1,
+        Payout::Pot => tries(
+            b.won,
+            quit.contains(&b.session_id),
+            misses_of
+                .get(&(b.session_id, b.player_id))
+                .copied()
+                .unwrap_or(0),
+        ),
+    };
 
     let build = |only: Option<&str>| -> Table {
         let in_scope = |session_id: u64| {
@@ -824,7 +864,7 @@ pub async fn stats(db: &mut Db) -> Result<Stats> {
         }
         for b in bets.iter().filter(|b| in_scope(b.session_id)) {
             if let Some(&i) = index.get(&b.player_id) {
-                lines[i].played += 1;
+                lines[i].played += played_of(b);
                 if b.won {
                     lines[i].wins += 1;
                     let gives = payout_of(b.session_id).gives_out(b.amount);
@@ -855,11 +895,21 @@ pub async fn stats(db: &mut Db) -> Result<Stats> {
                 .then(a.played.cmp(&b.played))
                 .then(a.name.to_lowercase().cmp(&b.name.to_lowercase()))
         });
+        // A race is one game. In a pot game every try is one.
+        let played = sessions
+            .iter()
+            .filter(|s| only.is_none_or(|g| s.game == g))
+            .map(|s| match payout_of(s.id) {
+                Payout::DoubleBet => 1,
+                Payout::Pot => bets
+                    .iter()
+                    .filter(|b| b.session_id == s.id)
+                    .map(played_of)
+                    .sum(),
+            })
+            .sum();
         Table {
-            sessions: sessions
-                .iter()
-                .filter(|s| only.is_none_or(|g| s.game == g))
-                .count() as u32,
+            sessions: played,
             sips,
             lines,
         }
@@ -910,6 +960,16 @@ mod tests {
         assert!(pot.valid_amount(0, false));
         assert!(!pot.valid_amount(2, false));
         assert_eq!(pot.gives_out(8), 8);
+    }
+
+    #[test]
+    fn every_try_counts() {
+        assert_eq!(tries(true, false, 0), 1); // stopped
+        assert_eq!(tries(false, false, 1), 1); // missed
+        assert_eq!(tries(false, true, 0), 1); // given up when the game ended
+        assert_eq!(tries(false, false, 0), 0); // first try when the game ended
+        assert_eq!(tries(true, false, 2), 3); // older turn: two misses, then stopped
+        assert_eq!(tries(false, false, 3), 3); // older turn that ended on a miss
     }
 
     #[test]

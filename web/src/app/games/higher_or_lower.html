@@ -542,9 +542,10 @@
     S.turn = {
       no: ++S.turnNo, seat, pid: p.id, name: p.name, offline: S.offline,
       streak: 0, guesses: 0, penalties: [], won: false, pot: 0,
-      alloc: {}, summary: false, gaveOut: false, save: null,
+      alloc: {}, summary: false, gaveOut: false, attempts: [], attempt: null,
     };
     S.turns.push(S.turn);
+    newAttempt(S.turn);
     // The dealer turns a fresh card for every challenge.
     S.base = takeCard();
     S.phase = "guess";
@@ -564,6 +565,13 @@
     return c;
   }
 
+  // Every try at three in a row is saved as its own game: a miss ends it as a
+  // loss and the player starts a new one, stopping ends it as a win.
+  function newAttempt(t) {
+    t.attempt = { no: t.no, name: t.name, pid: t.pid, offline: t.offline, guesses: 0, miss: 0, won: false, quit: false, pot: 0, save: null };
+    t.attempts.push(t.attempt);
+  }
+
   async function guess(dir) {
     if (S.phase !== "guess" || busy || atLimit(S.turn.streak)) return;
     busy = true;
@@ -571,6 +579,7 @@
     const at = worth(t.streak);
     const word = dir > 0 ? "higher" : "lower";
     t.guesses++;
+    t.attempt.guesses++;
     let c = await turnNext();
     if (my !== gen) return;
 
@@ -604,11 +613,14 @@
     } else {
       t.penalties.push(at);
       t.streak = 0;
+      t.attempt.miss = at;
+      persist(t.attempt);
+      newAttempt(t);
       S.verdict = { id: ++verdictNo, cls: "bad", text: `Wrong! Drink ${at}` };
       log(`${label(c)} is not ${word} than ${label(before)}. ${esc(t.name)} drinks ${at} and starts over.`);
       felt.classList.add("miss");
     }
-    persist(t);
+    persist(t.attempt);
     render();
 
     // Let everyone see both cards, then the new card becomes the dealer's card.
@@ -633,8 +645,9 @@
     if (S.phase !== "guess" || busy || t.streak < STREAK) return;
     t.won = true;
     t.pot = potOf(t.streak);
+    Object.assign(t.attempt, { won: true, pot: t.pot });
     log(`${esc(t.name)} stops with ${t.streak} in a row and gives out ${t.pot}.`);
-    persist(t);
+    persist(t.attempt);
     if (S.players.length > 1) {
       S.phase = "give";
       render();
@@ -654,13 +667,18 @@
     if (S.phase !== "guess" || busy) return;
     const t = S.turn;
     let msg = "End the game?";
-    if (t.streak >= STREAK) msg = `${t.name} has a pot of ${potOf(t.streak)} but hasn't stopped. End the game anyway? The pot is lost.`;
-    else if (t.guesses) msg = `End the game? ${t.name}'s turn ends here.`;
+    // Giving up a try is a loss, but not on the player's first try in the turn:
+    // then the game was ended before they really got going.
+    const first = t.attempts.length === 1;
+    const counts = first ? "doesn't count" : "counts as a loss";
+    if (t.streak >= STREAK) msg = `${t.name} has a pot of ${potOf(t.streak)} but hasn't stopped. End the game anyway? The pot is lost and the try ${counts}.`;
+    else if (t.attempt.guesses) msg = `End the game? ${t.name}'s try ${counts}.`;
     if (!confirm(msg)) return;
-    // A turn that never got a guess is not a turn played. Any other turn is
-    // already saved, so this only makes sure the last save went through.
-    if (t.guesses) persist(t);
-    else S.turns.pop();
+    if (t.attempt.guesses && !first) {
+      t.attempt.quit = true;
+      persist(t.attempt);
+    }
+    if (!t.guesses) S.turns.pop(); // a turn without a guess is not kept
     S.turn = null;
     S.phase = "over";
     S.verdict = { id: ++verdictNo, cls: "even", text: "Game over" };
@@ -783,25 +801,25 @@
     $("upBtn").focus();
   });
 
-  // ---------- Saving turns ----------
-  // A turn is saved as soon as its first guess is made, and saved again
-  // after every guess that changes it: a miss, or the player stopping. Until
-  // the player stops, it is stored as a turn that ended without a pot, so
-  // closing the page loses at most the guess being made. Requests for one
-  // turn run one after another and always send its latest state, so a slow
-  // request never overwrites a newer one.
+  // ---------- Saving tries ----------
+  // A try is saved as soon as its first guess is made, as a try that ended
+  // without a pot, so closing the page loses at most the guess being made.
+  // It is saved again when it changes: a miss adds the sips drunk, stopping
+  // makes it a win with a pot. Requests for one try run one after another
+  // and always send its latest state, so a slow request never overwrites a
+  // newer one.
   const unsaved = new Set();
   const saveState = (t) => t.save || (t.save = {
     id: null, chain: Promise.resolve(), sent: null, drinks: null, sentDrinks: null,
   });
-  const sessionBody = (t) => JSON.stringify({
+  const sessionBody = (a) => JSON.stringify({
     game: GAME,
-    winner: t.won ? "stopped" : "ended",
-    bets: [{ player_id: t.pid, choice: "stopped", amount: t.won ? t.pot : 0 }],
-    penalties: t.penalties.map((sips) => ({ player_id: t.pid, sips })),
+    winner: a.won ? "stopped" : a.quit ? "quit" : "ended",
+    bets: [{ player_id: a.pid, choice: "stopped", amount: a.won ? a.pot : 0 }],
+    penalties: a.miss ? [{ player_id: a.pid, sips: a.miss }] : [],
   });
   function persist(t) {
-    if (!t.guesses) return; // a turn without a guess is not a turn played
+    if (!t.guesses) return; // a try without a guess is not a try played
     const s = saveState(t);
     if (t.offline) { unsaved.add(t); updateSaveNote(); return; }
     s.chain = s.chain.then(async () => {
@@ -832,16 +850,17 @@
     const list = Object.entries(t.alloc)
       .filter(([, n]) => n > 0)
       .map(([r, n]) => ({ giver_id: t.pid, receiver_id: S.players[r].id, sips: n }));
-    saveState(t).drinks = JSON.stringify(list);
-    persist(t);
+    saveState(t.attempt).drinks = JSON.stringify(list);
+    persist(t.attempt);
   }
   function updateSaveNote() {
     const list = [...unsaved].sort((a, b) => a.no - b.no);
     if (!list.length) { $("saveNote").hidden = true; return; }
     const offline = list.every((t) => t.offline);
-    const which = list.length === 1
-      ? `Turn ${list[0].no} (${list[0].name}) was`
-      : `Turns ${list.map((t) => t.no).join(", ")} were`;
+    const nos = [...new Set(list.map((t) => t.no))];
+    const which = nos.length === 1
+      ? `Turn ${nos[0]} (${list[0].name}) was`
+      : `Turns ${nos.join(", ")} were`;
     $("saveMsg").textContent = offline
       ? "This game is played without the server, so it isn't saved."
       : `${which} not saved. The server didn't answer.`;
@@ -981,7 +1000,7 @@
     } else if (b.dataset.act === "skip") {
       // Nobody drinks. If a give-out was saved before going back, clear it.
       for (const k of Object.keys(alloc)) delete alloc[k];
-      if (saveState(t).drinks !== null) persistDrinks(t);
+      if (saveState(t.attempt).drinks !== null) persistDrinks(t);
       t.gaveOut = false;
       return nextTurn();
     } else if (b.dataset.act === "done") {
@@ -998,10 +1017,14 @@
   // ---------- Game over ----------
   // Totals for this game, per seat.
   function tally() {
-    const t = S.players.map(() => ({ turns: 0, drunk: 0, given: 0, best: 0 }));
+    const t = S.players.map(() => ({ tries: 0, wins: 0, drunk: 0, given: 0, best: 0 }));
     for (const turn of S.turns) {
       const me = t[turn.seat];
-      if (turn.guesses) me.turns++;
+      // Counted like the statistics: a miss, a stop or a try given up.
+      for (const a of turn.attempts) {
+        if (a.miss || a.won || a.quit) me.tries++;
+        if (a.won) me.wins++;
+      }
       me.drunk += turn.penalties.reduce((a, b) => a + b, 0);
       if (turn.won) me.best = Math.max(me.best, turn.pot);
       if (turn.gaveOut) {
@@ -1023,9 +1046,9 @@
         <span class="no">Game ${S.gameNo} · ${S.turns.length} ${S.turns.length === 1 ? "turn" : "turns"}</span>
       </div>
       <table class="overtable">
-        <thead><tr><th>Player</th><th>Turns</th><th>Best</th><th>Given</th><th>Drunk</th></tr></thead>
+        <thead><tr><th>Player</th><th>Tries</th><th>Wins</th><th>Best</th><th>Given</th><th>Drunk</th></tr></thead>
         <tbody>
-          ${order.map((x) => `<tr><td>${esc(x.p.name)}</td><td>${x.turns}</td><td>${x.best || "—"}</td><td>${x.given}</td><td>${x.drunk}</td></tr>`).join("")}
+          ${order.map((x) => `<tr><td>${esc(x.p.name)}</td><td>${x.tries}</td><td>${x.wins}</td><td>${x.best || "—"}</td><td>${x.given}</td><td>${x.drunk}</td></tr>`).join("")}
         </tbody>
       </table>
       <div class="acts">
