@@ -18,7 +18,9 @@ use crate::components::table::{
     table, table_body, table_cell, table_head, table_header, table_row,
 };
 use crate::db::db;
-use crate::features::games::{self, Line, NAME_MAX_CHARS, Rejected, Table, active_players, stats};
+use crate::features::games::{
+    self, ALL_GAMES, Line, NAME_MAX_CHARS, Rejected, Table, Unit, active_players, stats,
+};
 
 #[query_params]
 struct PlayersQuery {
@@ -48,12 +50,16 @@ pub async fn page(cx: &Cx) -> Result<impl View> {
             stats_card(
                 title: "Leaderboard",
                 description: "All games",
+                unit: &ALL_GAMES,
+                show_best: false,
                 table: &stats.total
             )
             for g in &stats.per_game {
                 stats_card(
                     title: g.game.title,
                     description: "This game only",
+                    unit: &g.game.unit,
+                    show_best: g.game.show_best,
                     table: &g.table
                 )
             }
@@ -157,12 +163,24 @@ pub async fn page(cx: &Cx) -> Result<impl View> {
 }
 
 #[component]
-async fn stats_card(cx: &Cx, title: &str, description: &str, table: &Table) -> Result<impl View> {
-    let lines: Vec<&Line> = table.lines.iter().filter(|l| l.played > 0).collect();
+async fn stats_card(
+    cx: &Cx,
+    title: &str,
+    description: &str,
+    unit: &Unit,
+    show_best: bool,
+    table: &Table,
+) -> Result<impl View> {
+    // Someone who only received sips in a game still shows up in its table.
+    let lines: Vec<&Line> = table.lines.iter().filter(|l| l.is_active()).collect();
     let summary = format!(
-        "{description} · {} {} · {} {} handed out",
+        "{description} · {} {} · {} {} drunk",
         table.sessions,
-        if table.sessions == 1 { "race" } else { "races" },
+        if table.sessions == 1 {
+            unit.one
+        } else {
+            unit.many
+        },
         table.sips,
         if table.sips == 1 { "sip" } else { "sips" },
     );
@@ -184,7 +202,7 @@ async fn stats_card(cx: &Cx, title: &str, description: &str, table: &Table) -> R
                             table_head("Player")
                             table_head(
                                 attrs: attributes! { class="text-right" },
-                                "Races"
+                                (unit.heading)
                             )
                             table_head(
                                 attrs: attributes! { class="text-right" },
@@ -194,6 +212,15 @@ async fn stats_card(cx: &Cx, title: &str, description: &str, table: &Table) -> R
                                 attrs: attributes! { class="hidden text-right sm:table-cell" },
                                 "Win %"
                             )
+                            if show_best {
+                                table_head(
+                                    attrs: attributes! {
+                                        class="hidden text-right sm:table-cell"
+                                        title="Biggest pot given out"
+                                    },
+                                    "Best"
+                                )
+                            }
                             table_head(
                                 attrs: attributes! { class="text-right" },
                                 "Given"
@@ -227,6 +254,12 @@ async fn stats_card(cx: &Cx, title: &str, description: &str, table: &Table) -> R
                                     attrs: attributes! { class="hidden text-right tabular-nums sm:table-cell" },
                                     (l.win_rate())
                                 )
+                                if show_best {
+                                    table_cell(
+                                        attrs: attributes! { class="hidden text-right tabular-nums sm:table-cell" },
+                                        (if l.best > 0 { l.best.to_string() } else { "—".to_string() })
+                                    )
+                                }
                                 table_cell(
                                     attrs: attributes! { class="text-right tabular-nums" },
                                     (l.sips_given.to_string())

@@ -1,0 +1,1119 @@
+<!doctype html><html lang="en"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Higher or Lower</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rye&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+  :root {
+    color-scheme: dark;
+    --felt: #1f4a39;
+    --felt-deep: #153426;
+    --felt-line: #2f6450;
+    --rail: #4a2f1c;
+    --card: #f5f1e6;
+    --card-edge: #d8d0bb;
+    --ink: #1c1a17;
+    --red: #b3302a;
+    --brass: #d9aa4c;
+    --text: #ebe6d6;
+    --muted: #a4bba9;
+    --miss: #e0726b;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { background: var(--felt-deep); }
+  body {
+    margin: 0;
+    color: var(--text);
+    font: 15px/1.5 "Barlow", system-ui, sans-serif;
+    padding-inline: 16px;
+    padding-block: 20px 40px;
+    background: radial-gradient(ellipse at 50% 20%, var(--felt) 0%, var(--felt-deep) 75%);
+    min-height: 100%;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; display: grid; gap: 20px; }
+  header h1 {
+    font-family: "Rye", Georgia, serif; font-weight: 400;
+    font-size: clamp(28px, 6vw, 42px); line-height: 1.05;
+    margin: 0 0 6px; color: var(--brass); text-wrap: balance;
+  }
+  header p { margin: 0; color: var(--muted); max-width: 62ch; }
+  .rules {
+    display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px;
+    font-family: "Barlow Condensed", sans-serif; font-size: 14px; letter-spacing: .03em;
+  }
+  .rules span { display: inline-flex; align-items: center; gap: 6px; }
+  .tag {
+    display: inline-grid; place-items: center; min-width: 26px; height: 20px; padding: 0 5px;
+    border-radius: 4px; font-weight: 700; background: var(--felt-deep); border: 1px solid var(--felt-line); color: var(--brass);
+  }
+  .homelink {
+    display: inline-block; margin-bottom: 10px; text-decoration: none;
+    font-family: "Barlow Condensed", sans-serif; font-size: 15px; letter-spacing: .04em; color: var(--muted);
+  }
+  .homelink:hover { color: var(--text); }
+  .homelink:focus-visible { outline: 2px solid var(--card); outline-offset: 2px; border-radius: 2px; }
+
+  .table { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
+  @media (max-width: 720px) { .table { grid-template-columns: minmax(0, 1fr); } }
+
+  /* The dealer's table */
+  .felt {
+    position: relative;
+    display: grid; gap: 16px; justify-items: center;
+    padding: 18px 14px 20px;
+    border-radius: 14px;
+    background: var(--felt);
+    border: 6px solid var(--rail);
+    box-shadow: inset 0 0 40px rgba(0,0,0,.35), 0 10px 30px rgba(0,0,0,.35);
+    overflow: hidden;
+  }
+  .felt.miss { animation: shake .45s ease; }
+  .felt.miss::after { content: ""; position: absolute; inset: 0; background: var(--red); opacity: 0; animation: flash .7s ease-out; pointer-events: none; }
+  .felt.hit { animation: glow .8s ease; }
+  @keyframes flash { 0% { opacity: .5; } 100% { opacity: 0; } }
+  @keyframes shake { 20% { transform: translateX(-8px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
+  @keyframes glow { 0% { box-shadow: inset 0 0 40px rgba(0,0,0,.35), 0 0 0 0 rgba(217,170,76,.7); } 100% { box-shadow: inset 0 0 40px rgba(0,0,0,.35), 0 0 0 18px rgba(217,170,76,0); } }
+
+  .who { display: grid; justify-items: center; gap: 2px; text-align: center; }
+  .who .eyebrow { font-family: "Barlow Condensed", sans-serif; font-size: 13px; letter-spacing: .24em; text-transform: uppercase; color: var(--muted); }
+  .who .name { font-family: "Rye", Georgia, serif; font-size: clamp(24px, 6vw, 34px); line-height: 1.1; color: var(--brass); overflow-wrap: anywhere; }
+
+  .cards { display: flex; align-items: end; justify-content: center; gap: clamp(10px, 4vw, 26px); }
+  .pile { display: grid; gap: 6px; justify-items: center; }
+  .cap { font-family: "Barlow Condensed", sans-serif; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+  .big { --cw: clamp(84px, 24vw, 124px); }
+  .small { --cw: clamp(44px, 12vw, 62px); }
+  .card {
+    width: var(--cw); height: calc(var(--cw) * 1.4);
+    border-radius: 7px; position: relative; user-select: none;
+  }
+  .face {
+    background: var(--card); border: 1px solid var(--card-edge); color: var(--ink);
+    box-shadow: 0 2px 4px rgba(0,0,0,.35);
+    font-family: "Barlow Condensed", sans-serif;
+  }
+  .face.red { color: var(--red); }
+  .face .r { position: absolute; top: 4px; left: 6px; font-weight: 700; font-size: calc(var(--cw) * .28); line-height: 1; }
+  .face .s { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--cw) * .5); padding-top: 8%; }
+  .face .s2 { position: absolute; bottom: 4px; right: 6px; font-size: calc(var(--cw) * .2); line-height: 1; transform: rotate(180deg); }
+  .back {
+    border: 3px solid var(--card);
+    background: repeating-linear-gradient(45deg, #8a2a24 0 4px, #a8372f 4px 8px);
+    box-shadow: 0 2px 4px rgba(0,0,0,.35);
+  }
+  .empty { border: 1px dashed var(--felt-line); border-radius: 7px; }
+  .deal { animation: deal .4s ease; }
+  @keyframes deal { 0% { transform: rotateY(90deg); } 100% { transform: rotateY(0); } }
+  .vs { font-family: "Rye", Georgia, serif; font-size: 22px; color: var(--muted); align-self: center; }
+
+  .stage { perspective: 800px; width: var(--cw); height: calc(var(--cw) * 1.4); }
+  .flip3d { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .45s cubic-bezier(.3,.7,.3,1); }
+  .flip3d.instant { transition: none; }
+  .flip3d > .card { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .flip3d > .face { transform: rotateY(180deg); }
+  .flip3d.flipped { transform: rotateY(180deg); }
+
+  /* What each guess is worth */
+  .ladder { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 5px; max-width: 100%; }
+  .step {
+    min-width: 34px; height: 30px; padding: 0 7px; border-radius: 6px;
+    display: grid; place-items: center;
+    font: 700 16px/1 "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums;
+    border: 1px solid var(--felt-line); background: var(--felt-deep); color: var(--muted);
+  }
+  .step.done { background: var(--brass); border-color: var(--brass); color: var(--ink); }
+  .step.next { border-color: var(--brass); color: var(--brass); box-shadow: 0 0 0 2px rgba(217,170,76,.25); }
+  .ladder .sep { font: 600 12px "Barlow Condensed", sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); padding: 0 2px; }
+
+  .verdict {
+    min-height: 1.3em; margin: 0; text-align: center; text-wrap: balance;
+    font-family: "Rye", Georgia, serif; font-size: clamp(22px, 6vw, 32px); line-height: 1.1;
+  }
+  .verdict.good { color: var(--brass); }
+  .verdict.bad { color: var(--miss); }
+  .verdict.even { color: var(--card); }
+  .verdict.slam { animation: slam .45s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes slam { 0% { opacity: 0; transform: scale(1.8); } 100% { opacity: 1; transform: scale(1); } }
+
+  button {
+    font: 600 16px/1 "Barlow Condensed", sans-serif;
+    letter-spacing: .06em; text-transform: uppercase;
+    padding: 12px 18px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--felt-line); background: var(--felt-deep); color: var(--text);
+  }
+  button.primary { background: var(--brass); color: var(--ink); border-color: var(--brass); }
+  button:hover { filter: brightness(1.08); }
+  button:disabled { opacity: .45; cursor: default; filter: none; }
+  button:focus-visible { outline: 2px solid var(--card); outline-offset: 2px; }
+  .guess { display: flex; gap: 10px; width: 100%; max-width: 380px; }
+  .guess button { flex: 1 1 0; font-size: 20px; padding: 16px 10px; display: inline-flex; justify-content: center; align-items: center; gap: 8px; }
+  .guess .arrow { font-size: 16px; }
+  .cash {
+    width: 100%; max-width: 380px; padding: 14px 12px; font-size: 18px;
+    background: transparent; border: 2px solid var(--brass); color: var(--brass);
+  }
+  .cash b { font-family: "Rye", Georgia, serif; font-weight: 400; font-size: 20px; letter-spacing: 0; }
+
+  /* Side panel */
+  .panel { display: grid; gap: 16px; width: 100%; }
+  .status {
+    background: var(--felt-deep); border: 1px solid var(--felt-line); border-radius: 10px;
+    padding: 12px 14px; min-height: 70px;
+  }
+  .status strong { color: var(--brass); font-weight: 600; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  .buttons button { flex: 1 1 140px; }
+  .logcap { font-family: "Barlow Condensed", sans-serif; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .seats { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .seats li {
+    display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 8px; align-items: center;
+    padding: 6px 10px; border-radius: 6px; background: var(--felt-deep); border: 1px solid transparent;
+    font-variant-numeric: tabular-nums;
+  }
+  .seats li.now { border-color: var(--brass); }
+  .seats li .mark { color: var(--brass); font-size: 12px; }
+  .seats li .nm { overflow-wrap: anywhere; }
+  .seats li .amt { font-family: "Barlow Condensed", sans-serif; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
+  .log li:first-child { color: var(--text); }
+  .suit.red { color: var(--miss); }
+
+  /* Paper dialogs: player slip, give-out and game over */
+  .slipwrap {
+    position: fixed; inset: 0; z-index: 25;
+    display: grid; justify-items: center; align-items: start;
+    padding: max(16px, 6vh) 16px 16px; overflow-y: auto;
+    overscroll-behavior: contain;
+    background: rgba(8, 20, 14, .82);
+  }
+  #giveWrap, #overWrap { z-index: 35; }
+  .slip {
+    --paper: #f3ecd9; --paper-line: #d9cfb3; --pink: #c9433a;
+    width: 100%; max-width: 460px; margin: 0 auto;
+    background: var(--paper); color: var(--ink);
+    border-radius: 4px; padding: 20px 20px 18px;
+    box-shadow: 0 20px 50px rgba(0,0,0,.5);
+    display: grid; gap: 14px; position: relative;
+    border-top: 6px solid var(--pink);
+  }
+  .slip .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 2px dashed var(--paper-line); padding-bottom: 10px; }
+  .slip h2 { font-family: "Rye", Georgia, serif; font-weight: 400; font-size: 28px; margin: 0; color: var(--pink); }
+  .slip .no { font-family: "Barlow Condensed", sans-serif; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: #6c6452; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .slip .hint { margin: 0; font-size: 14px; color: #4f4a3e; }
+  .slipnote {
+    margin: 0; font-size: 14px; color: #4f4a3e;
+    background: #fff8e6; border: 1px dashed var(--paper-line); border-radius: 6px; padding: 8px 10px;
+  }
+  .pcount { display: flex; align-items: center; gap: 10px; }
+  .pcount .lbl { font-family: "Barlow Condensed", sans-serif; font-weight: 600; font-size: 14px; letter-spacing: .12em; text-transform: uppercase; }
+  .stepper { display: inline-flex; align-items: center; border: 1px solid var(--paper-line); border-radius: 8px; overflow: hidden; background: #fff8e6; }
+  .stepper button { background: transparent; color: var(--ink); border: 0; border-radius: 0; padding: 8px 14px; font-size: 18px; text-transform: none; letter-spacing: 0; }
+  .stepper button:disabled { opacity: .3; }
+  .stepper output { min-width: 34px; text-align: center; font: 700 18px/1 "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; }
+  .prows { display: grid; gap: 8px; }
+  .prow {
+    display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px 10px; align-items: center;
+    padding: 10px; border: 1px solid var(--paper-line); border-radius: 6px; background: #fff8e6;
+  }
+  .prow .seat { font: 700 15px "Barlow Condensed", sans-serif; color: #6c6452; text-align: center; font-variant-numeric: tabular-nums; }
+  .prow select, .prow input[type=text] {
+    width: 100%; min-width: 0;
+    font: 500 15px "Barlow", sans-serif; color: var(--ink);
+    background: transparent; border: 0; border-bottom: 1px solid var(--paper-line); padding: 4px 2px;
+  }
+  .prow select:focus, .prow input[type=text]:focus { outline: none; border-bottom-color: var(--pink); }
+  /* The page is dark, so the open list of players would get a dark background
+     with the slip's dark text. Give it the slip's light colors instead. */
+  .prow select { color-scheme: light; }
+  .prow select option { background: #fff8e6; color: var(--ink); }
+  .prow select option:disabled { color: #9a917c; }
+  .newp { grid-column: 2; display: flex; gap: 6px; align-items: center; }
+  .newp input[type=text] { flex: 1; }
+  .newp button { padding: 8px 12px; font-size: 14px; background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .sliperr { margin: 0; min-height: 1.2em; font-size: 14px; color: var(--pink); }
+  .slip .go { width: 100%; background: var(--pink); border-color: var(--pink); color: var(--paper); }
+
+  /* Give-out */
+  .give h3 { margin: 0; font-family: "Barlow Condensed", sans-serif; font-weight: 600; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: #6c6452; }
+  .give .lead { margin: 0; font-size: 16px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 11px; border-radius: 999px; text-transform: none; letter-spacing: 0;
+    font: 500 14px "Barlow", sans-serif;
+    background: #fff8e6; color: var(--ink); border: 1px solid var(--paper-line);
+  }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .chip.all { font-weight: 600; }
+  .sw { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .sw.tex, .seg-fill.tex { background: repeating-linear-gradient(45deg, #6c6452 0 3px, #cfc4a6 3px 6px) !important; }
+  .alloc {
+    display: flex; gap: 2px; height: 34px; padding: 2px;
+    border-radius: 6px; background: #fff8e6; border: 1px solid var(--paper-line);
+  }
+  .seg-fill {
+    min-width: 0; border-radius: 4px; display: grid; place-items: center;
+    color: #fff; font: 700 14px "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 1px rgba(0,0,0,.35);
+    transition: flex-grow .2s ease;
+    overflow: hidden; white-space: nowrap;
+  }
+  .seg-fill.left {
+    background: repeating-linear-gradient(135deg, transparent 0 5px, var(--paper-line) 5px 7px);
+    color: #6c6452; text-shadow: none; font-weight: 600;
+  }
+  .scale { display: flex; justify-content: space-between; font: 500 12px "Barlow Condensed", sans-serif; color: #6c6452; font-variant-numeric: tabular-nums; margin-top: -8px; }
+  .arows { display: grid; gap: 6px; }
+  .arow { display: grid; grid-template-columns: 10px 1fr auto; gap: 10px; align-items: center; padding: 4px 0; border-bottom: 1px dashed var(--paper-line); }
+  .arow .nm { overflow-wrap: anywhere; }
+  .leftnote { margin: 0; font-size: 14px; color: #6c6452; }
+  .leftnote.ok { color: #1f6b3a; font-weight: 600; }
+  .give .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .give .acts button { flex: 1 1 140px; }
+  .give .ghost { background: #fff8e6; color: var(--ink); border-color: var(--paper-line); }
+  .sumlist { display: grid; gap: 10px; }
+  .sumrow { display: grid; grid-template-columns: minmax(70px, 30%) 1fr; gap: 4px 12px; align-items: center; }
+  .sumrow .nm { font-weight: 600; overflow-wrap: anywhere; }
+  .sumbar { display: flex; align-items: center; gap: 8px; }
+  .sumbar i { display: block; height: 18px; border-radius: 0 4px 4px 0; background: var(--pink); min-width: 4px; }
+  .sumbar b { font: 700 18px "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; }
+  .sumrow .from { grid-column: 2; font-size: 13px; color: #6c6452; margin-top: -4px; }
+
+  /* Game over table */
+  .overtable { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .overtable th { font: 600 12px "Barlow Condensed", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #6c6452; text-align: right; padding: 0 0 6px 8px; }
+  .overtable th:first-child, .overtable td:first-child { text-align: left; padding-left: 0; }
+  .overtable td { text-align: right; padding: 7px 0 7px 8px; border-top: 1px dashed var(--paper-line); }
+  .overtable td:first-child { font-weight: 600; overflow-wrap: anywhere; }
+
+  /* Shown when a turn could not be saved */
+  .savenote {
+    position: fixed; z-index: 40; left: 50%; transform: translateX(-50%);
+    bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    width: max-content; max-width: calc(100% - 32px);
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 8px 8px 8px 14px; border-radius: 10px;
+    background: var(--felt-deep); border: 1px solid var(--miss); color: var(--text); font-size: 14px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.45);
+  }
+  .savenote span { flex: 1 1 180px; }
+  .savenote button { padding: 7px 12px; font-size: 14px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .felt.miss, .felt.hit, .felt.miss::after, .deal, .verdict.slam { animation: none; }
+    .flip3d { transition-duration: .01s; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <a class="homelink" href="/">← Home</a>
+    <h1>Higher or Lower</h1>
+    <p>The dealer turns a card. Guess if the next one is higher or lower, and get three right in a row. A wrong guess means you drink what that guess was worth and start over. After three in a row the pot doubles with every right guess, and you can stop whenever you like and give it out.</p>
+    <div class="rules">
+      <span><span class="tag">2</span> each of the first three guesses</span>
+      <span><span class="tag">×2</span> every guess after that</span>
+      <span><span class="tag">=</span> same value: guess again</span>
+      <span><span class="tag">A</span> aces are high</span>
+    </div>
+  </header>
+
+  <div class="table">
+    <section class="felt" id="felt" aria-label="Dealer's table">
+      <div class="who">
+        <span class="eyebrow" id="turnNo">Turn 1</span>
+        <span class="name" id="turnName">—</span>
+      </div>
+      <div class="cards">
+        <div class="pile small">
+          <div class="card back" id="deckCard"></div>
+          <div class="cap" id="deckCount">52 left</div>
+        </div>
+        <div class="pile big">
+          <div class="card empty" id="baseCard"></div>
+          <div class="cap">Dealer's card</div>
+        </div>
+        <div class="pile big">
+          <div class="stage"><div class="flip3d" id="nextFlip"><div class="card back"></div><div class="card face" id="nextFace"></div></div></div>
+          <div class="cap">Next card</div>
+        </div>
+      </div>
+      <div class="ladder" id="ladder" aria-hidden="true"></div>
+      <p class="verdict" id="verdict" aria-live="assertive"></p>
+      <div class="guess">
+        <button class="primary" id="upBtn" aria-keyshortcuts="ArrowUp"><span class="arrow">▲</span>Higher</button>
+        <button class="primary" id="downBtn" aria-keyshortcuts="ArrowDown"><span class="arrow">▼</span>Lower</button>
+      </div>
+      <button class="cash" id="stopBtn" hidden></button>
+    </section>
+
+    <aside class="panel">
+      <div class="status" id="status" aria-live="polite"></div>
+      <div class="buttons">
+        <button id="endBtn">End game</button>
+      </div>
+      <div>
+        <div class="logcap">Players</div>
+        <ul class="seats" id="seats"></ul>
+      </div>
+      <div>
+        <div class="logcap">Log</div>
+        <ul class="log" id="log"></ul>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="slipwrap" id="slipWrap" hidden>
+  <form class="slip" id="slip" role="dialog" aria-modal="true" aria-labelledby="slipTitle" novalidate>
+    <div class="top">
+      <h2 id="slipTitle">Who's playing?</h2>
+      <span class="no" id="slipNo">Game 1</span>
+    </div>
+    <p class="hint">The dealer challenges one player at a time, in this order, round and round until you end the game.</p>
+    <p class="slipnote" id="slipNote" hidden></p>
+    <div class="pcount">
+      <span class="lbl">Players</span>
+      <div class="stepper">
+        <button type="button" id="pMinus" aria-label="Fewer players">−</button>
+        <output id="pNum">2</output>
+        <button type="button" id="pPlus" aria-label="More players">+</button>
+      </div>
+    </div>
+    <div class="prows" id="pRows"></div>
+    <p class="sliperr" id="slipErr" aria-live="polite"></p>
+    <button type="submit" class="primary go">Deal</button>
+  </form>
+</div>
+
+<div class="slipwrap" id="giveWrap" hidden>
+  <div class="slip give" id="give" role="dialog" aria-modal="true" aria-labelledby="giveTitle"></div>
+</div>
+
+<div class="slipwrap" id="overWrap" hidden>
+  <div class="slip give" id="over" role="dialog" aria-modal="true" aria-labelledby="overTitle"></div>
+</div>
+
+<div class="savenote" id="saveNote" role="status" hidden>
+  <span id="saveMsg"></span>
+  <button type="button" id="saveRetry">Retry</button>
+  <button type="button" id="saveClose" aria-label="Dismiss">×</button>
+</div>
+
+<script>
+(function () {
+  const SUITS = ["H", "S", "D", "C"];
+  const SYM = { H: "♥", S: "♠", D: "♦", C: "♣" };
+  const NAME = { H: "Hearts", S: "Spades", D: "Diamonds", C: "Clubs" };
+  const RED = { H: true, D: true };
+  const RANKS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"];
+  const RANK_NAME = { J: "Jack", Q: "Queen", K: "King", A: "Ace" };
+  const value = (c) => RANKS.indexOf(c.r) + 2; // aces are high
+  const STREAK = 3; // right guesses in a row before the pot starts
+  const MAX_PLAYERS = 12;
+  const NAME_MAX = 24;
+  const GAME = "higher-or-lower";
+
+  // A guess made with `streak` right guesses behind it is worth this much:
+  // 2, 2, 2, then 4, 8, 16 … A miss costs exactly that.
+  const worth = (streak) => (streak < STREAK ? 2 : 2 ** (streak - 1));
+  // What a player gives out if they stop now. Nothing before three in a row.
+  const potOf = (streak) => (streak < STREAK ? 0 : 2 ** (streak - 2));
+
+  const $ = (id) => document.getElementById(id);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let S;            // game state
+  let busy = false; // a card is being turned
+  let gen = 0;      // bumps on New game so running animations stop
+  let gameNo = 0;
+  let verdictNo = 0; // each verdict gets a number, so a repeat animates again
+
+  // ---------- Server ----------
+  // Players come from the server. If it can't be reached, names are typed in
+  // by hand and the game is not saved.
+  let roster = [];     // [{ id, name }] from /api/players
+  let online = false;  // was the roster loaded?
+  const blankRow = () => ({ id: null, name: "", adding: false, draft: "" });
+  let rows = [blankRow(), blankRow()]; // slip rows, kept between games in this tab
+
+  async function api(method, url, body) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : {},
+        body: body ? JSON.stringify(body) : undefined,
+        signal: ctrl.signal,
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        const err = new Error((data && data.error) || `Server error ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  const byName = (a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+  async function loadRoster() {
+    try {
+      roster = (await api("GET", "/api/players")).sort(byName);
+      online = true;
+      for (const p of rows) if (p.id && !roster.some((r) => r.id === p.id)) p.id = null;
+    } catch (e) {
+      online = false;
+    }
+  }
+  const rosterName = (id) => (roster.find((r) => r.id === id) || {}).name || "";
+  const rowName = (p, i) => (online ? rosterName(p.id) : p.name.trim()) || `Player ${i + 1}`;
+
+  // ---------- Cards ----------
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function freshDeck() {
+    const deck = [];
+    for (const s of SUITS) for (const r of RANKS) deck.push({ r, s });
+    return shuffle(deck);
+  }
+  function takeCard() {
+    if (!S.draw.length) {
+      // Everything but the card on the table goes back in.
+      S.draw = shuffle(S.discard.filter((c) => c !== S.base));
+      S.discard = S.base ? [S.base] : [];
+      log("The deck ran out and was reshuffled.");
+    }
+    const c = S.draw.pop();
+    S.discard.push(c);
+    return c;
+  }
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const label = (c) => `<span class="suit ${RED[c.s] ? "red" : ""}">${c.r}${SYM[c.s]}</span>`;
+  const cardName = (c) => `${RANK_NAME[c.r] || c.r} of ${NAME[c.s]}`;
+  function paintFace(el, c) {
+    el.className = `card face ${RED[c.s] ? "red" : ""}`;
+    el.innerHTML = `<span class="r">${c.r}</span><span class="s">${SYM[c.s]}</span><span class="s2">${SYM[c.s]}</span>`;
+    el.setAttribute("aria-label", cardName(c));
+  }
+  function log(html) { S.log.unshift(html); S.log.length = Math.min(S.log.length, 8); }
+
+  // ---------- Game ----------
+  function newGame() {
+    gen++;
+    busy = false;
+    S = {
+      gameNo: ++gameNo, players: [], offline: false,
+      draw: freshDeck(), discard: [], base: null,
+      seat: 0, turn: null, turns: [], turnNo: 0,
+      phase: "slip", log: [], verdict: null,
+    };
+    $("giveWrap").hidden = true;
+    $("overWrap").hidden = true;
+    resetNext();
+    render();
+    openSlip();
+  }
+
+  function startTurn(seat) {
+    S.seat = seat;
+    const p = S.players[seat];
+    S.turn = {
+      no: ++S.turnNo, seat, pid: p.id, name: p.name, offline: S.offline,
+      streak: 0, guesses: 0, penalties: [], won: false, pot: 0,
+      alloc: {}, summary: false, gaveOut: false, save: null,
+    };
+    S.turns.push(S.turn);
+    // The dealer turns a fresh card for every challenge.
+    S.base = takeCard();
+    S.phase = "guess";
+    S.verdict = { id: ++verdictNo, cls: "even", text: `${esc(p.name)}, you're up` };
+    log(`Turn ${S.turn.no}: ${esc(p.name)}. The dealer turns ${label(S.base)}.`);
+    render(true);
+  }
+
+  async function guess(dir) {
+    if (S.phase !== "guess" || busy) return;
+    busy = true;
+    const my = gen, t = S.turn, before = S.base;
+    const at = worth(t.streak);
+    const c = takeCard();
+    t.guesses++;
+    S.verdict = null;
+    render();
+
+    // Turn the next card over next to the dealer's card.
+    paintFace($("nextFace"), c);
+    $("nextFlip").classList.add("flipped");
+    await sleep(reduce ? 50 : 520);
+    if (my !== gen) return;
+
+    const diff = value(c) - value(before);
+    const word = dir > 0 ? "higher" : "lower";
+    const felt = $("felt");
+    felt.classList.remove("hit", "miss");
+    void felt.offsetWidth;
+    if (diff === 0) {
+      S.verdict = { id: ++verdictNo, cls: "even", text: "Same value. Guess again." };
+      log(`${label(c)} after ${label(before)}: same value, ${esc(t.name)} guesses again.`);
+    } else if ((diff > 0) === (dir > 0)) {
+      t.streak++;
+      const pot = potOf(t.streak);
+      S.verdict = t.streak < STREAK
+        ? { id: ++verdictNo, cls: "good", text: `Right! ${t.streak} of ${STREAK}` }
+        : { id: ++verdictNo, cls: "good", text: t.streak === STREAK ? `Three in a row! Pot: ${pot}` : `Right! Pot: ${pot}` };
+      log(`${label(c)} is ${word} than ${label(before)}. ${esc(t.name)} has ${t.streak} in a row${pot ? `, pot ${pot}` : ""}.`);
+      felt.classList.add("hit");
+    } else {
+      t.penalties.push(at);
+      t.streak = 0;
+      S.verdict = { id: ++verdictNo, cls: "bad", text: `Wrong! Drink ${at}` };
+      log(`${label(c)} is not ${word} than ${label(before)}. ${esc(t.name)} drinks ${at} and starts over.`);
+      felt.classList.add("miss");
+    }
+    persist(t);
+    render();
+
+    // Let everyone see both cards, then the new card becomes the dealer's card.
+    await sleep(reduce ? 300 : 900);
+    if (my !== gen) return;
+    S.base = c;
+    resetNext();
+    busy = false;
+    render(true);
+  }
+
+  function resetNext() {
+    const f = $("nextFlip");
+    f.classList.add("instant");
+    f.classList.remove("flipped");
+    void f.offsetWidth;
+    f.classList.remove("instant");
+  }
+
+  function stop() {
+    const t = S.turn;
+    if (S.phase !== "guess" || busy || t.streak < STREAK) return;
+    t.won = true;
+    t.pot = potOf(t.streak);
+    log(`${esc(t.name)} stops with ${t.streak} in a row and gives out ${t.pot}.`);
+    persist(t);
+    if (S.players.length > 1) {
+      S.phase = "give";
+      render();
+      openGive();
+    } else {
+      nextTurn();
+    }
+  }
+
+  function nextTurn() {
+    $("giveWrap").hidden = true;
+    startTurn((S.seat + 1) % S.players.length);
+  }
+
+  function endGame() {
+    if (S.phase === "over") return newGame();
+    if (S.phase !== "guess" || busy) return;
+    const t = S.turn;
+    let msg = "End the game?";
+    if (t.streak >= STREAK) msg = `${t.name} has a pot of ${potOf(t.streak)} but hasn't stopped. End the game anyway? The pot is lost.`;
+    else if (t.guesses) msg = `End the game? ${t.name}'s turn ends here.`;
+    if (!confirm(msg)) return;
+    // A turn that never got a guess is not a turn played. Any other turn is
+    // already saved, so this only makes sure the last save went through.
+    if (t.guesses) persist(t);
+    else S.turns.pop();
+    S.turn = null;
+    S.phase = "over";
+    S.verdict = { id: ++verdictNo, cls: "even", text: "Game over" };
+    log("The game is over.");
+    render();
+    openOver();
+  }
+
+  // ---------- Player slip ----------
+  let slipLoading = false;
+  async function openSlip() {
+    const game = S;
+    $("slipNo").textContent = `Game ${S.gameNo}`;
+    $("slipErr").textContent = "";
+    $("slipNote").hidden = true;
+    $("pRows").innerHTML = `<p class="hint">Loading players…</p>`;
+    $("slipWrap").hidden = false;
+    slipLoading = true;
+    await loadRoster();
+    slipLoading = false;
+    if (S !== game || $("slipWrap").hidden) return;
+    buildRows();
+    const first = document.querySelector("#pRows select, #pRows input[type=text]");
+    if (first) first.focus();
+  }
+  function buildRows() {
+    $("pNum").textContent = rows.length;
+    $("pMinus").disabled = rows.length <= 1;
+    $("pPlus").disabled = rows.length >= MAX_PLAYERS;
+    const note = $("slipNote");
+    note.hidden = online;
+    note.textContent = online ? "" : "The server can't be reached, so players can't be loaded. Type names instead. This game won't be saved.";
+    $("pRows").innerHTML = rows.map((p, i) => {
+      const taken = new Set(rows.filter((q, j) => j !== i && q.id).map((q) => q.id));
+      const who = online ? `
+        <select id="pname${i}" aria-label="Player ${i + 1}">
+          <option value="" disabled ${p.id || p.adding ? "" : "selected"}>Choose a player…</option>
+          ${roster.map((r) => `<option value="${r.id}" ${p.id === r.id ? "selected" : ""} ${taken.has(r.id) ? "disabled" : ""}>${esc(r.name)}</option>`).join("")}
+          <option value="new" ${p.adding ? "selected" : ""}>+ New player…</option>
+        </select>
+        ${p.adding ? `<div class="newp">
+          <input type="text" id="pnew${i}" value="${esc(p.draft)}" maxlength="${NAME_MAX}" placeholder="New player's name" aria-label="New player's name" autocomplete="off">
+          <button type="button" data-add="${i}">Add</button>
+        </div>` : ""}`
+        : `<input type="text" id="pname${i}" value="${esc(p.name)}" maxlength="${NAME_MAX}" placeholder="Player ${i + 1}" aria-label="Player ${i + 1} name">`;
+      return `<div class="prow" data-i="${i}"><span class="seat">${i + 1}</span>${who}</div>`;
+    }).join("");
+  }
+  $("pRows").addEventListener("input", (e) => {
+    const row = e.target.closest(".prow");
+    if (!row || e.target.tagName === "SELECT") return;
+    const i = Number(row.dataset.i), p = rows[i];
+    if (e.target.id === `pnew${i}`) p.draft = e.target.value;
+    else p.name = e.target.value;
+    $("slipErr").textContent = "";
+  });
+  $("pRows").addEventListener("change", (e) => {
+    if (e.target.tagName !== "SELECT") return;
+    const i = Number(e.target.closest(".prow").dataset.i), p = rows[i];
+    p.adding = e.target.value === "new";
+    p.id = p.adding ? null : Number(e.target.value) || null;
+    $("slipErr").textContent = "";
+    buildRows();
+    const next = p.adding ? $(`pnew${i}`) : $(`pname${i}`);
+    if (next) next.focus();
+  });
+  $("pRows").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-add]");
+    if (b) addPlayer(Number(b.dataset.add));
+  });
+  $("pRows").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !e.target.id.startsWith("pnew")) return;
+    e.preventDefault(); // don't submit the slip
+    addPlayer(Number(e.target.closest(".prow").dataset.i));
+  });
+  async function addPlayer(i) {
+    const p = rows[i];
+    const name = p.draft.trim();
+    if (!name) { $("slipErr").textContent = "Type a name for the new player."; return; }
+    const btn = $("pRows").querySelector(`[data-add="${i}"]`);
+    if (btn) btn.disabled = true;
+    try {
+      // Returns the existing player if the name is taken, ignoring case.
+      const made = await api("POST", "/api/players", { name });
+      if (!roster.some((r) => r.id === made.id)) roster = [...roster, made].sort(byName);
+      if (rows.some((q, j) => j !== i && q.id === made.id)) {
+        $("slipErr").textContent = `${made.name} is already playing.`;
+        if (btn) btn.disabled = false;
+        return;
+      }
+      Object.assign(p, { id: made.id, adding: false, draft: "" });
+      buildRows();
+      const pick = $(`pname${i}`);
+      if (pick) pick.focus();
+    } catch (err) {
+      $("slipErr").textContent = err.status ? err.message : "Couldn't reach the server. Try again.";
+      if (btn) btn.disabled = false;
+    }
+  }
+  $("pMinus").addEventListener("click", () => {
+    if (rows.length > 1 && !slipLoading) { rows.pop(); buildRows(); }
+  });
+  $("pPlus").addEventListener("click", () => {
+    if (rows.length < MAX_PLAYERS && !slipLoading) { rows.push(blankRow()); buildRows(); }
+  });
+  $("slip").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (slipLoading) return;
+    if (online) {
+      const none = rows.findIndex((p) => !p.id);
+      if (none >= 0) {
+        $("slipErr").textContent = `Choose a player in row ${none + 1}, or add a new one.`;
+        return;
+      }
+    }
+    S.players = rows.map((p, i) => ({ id: online ? p.id : null, name: rowName(p, i) }));
+    S.offline = !online;
+    $("slipWrap").hidden = true;
+    startTurn(0);
+    $("upBtn").focus();
+  });
+
+  // ---------- Saving turns ----------
+  // A turn is saved as soon as its first guess is made, and saved again
+  // after every guess that changes it: a miss, or the player stopping. Until
+  // the player stops, it is stored as a turn that ended without a pot, so
+  // closing the page loses at most the guess being made. Requests for one
+  // turn run one after another and always send its latest state, so a slow
+  // request never overwrites a newer one.
+  const unsaved = new Set();
+  const saveState = (t) => t.save || (t.save = {
+    id: null, chain: Promise.resolve(), sent: null, drinks: null, sentDrinks: null,
+  });
+  const sessionBody = (t) => JSON.stringify({
+    game: GAME,
+    winner: t.won ? "stopped" : "ended",
+    bets: [{ player_id: t.pid, choice: "stopped", amount: t.won ? t.pot : 0 }],
+    penalties: t.penalties.map((sips) => ({ player_id: t.pid, sips })),
+  });
+  function persist(t) {
+    if (!t.guesses) return; // a turn without a guess is not a turn played
+    const s = saveState(t);
+    if (t.offline) { unsaved.add(t); updateSaveNote(); return; }
+    s.chain = s.chain.then(async () => {
+      try {
+        const body = sessionBody(t);
+        if (!s.id) {
+          s.id = (await api("POST", "/api/sessions", JSON.parse(body))).id;
+          s.sent = body;
+        } else if (body !== s.sent) {
+          await api("PUT", `/api/sessions/${s.id}`, JSON.parse(body));
+          s.sent = body;
+        }
+        const drinks = s.drinks;
+        if (drinks !== null && drinks !== s.sentDrinks) {
+          await api("PUT", `/api/sessions/${s.id}/drinks`, { drinks: JSON.parse(drinks) });
+          s.sentDrinks = drinks;
+        }
+        unsaved.delete(t);
+      } catch (err) {
+        unsaved.add(t);
+      }
+      updateSaveNote();
+    });
+  }
+  // Saves the give-out. Called each time the totals are shown, so going back
+  // and changing it replaces what was saved.
+  function persistDrinks(t) {
+    const list = Object.entries(t.alloc)
+      .filter(([, n]) => n > 0)
+      .map(([r, n]) => ({ giver_id: t.pid, receiver_id: S.players[r].id, sips: n }));
+    saveState(t).drinks = JSON.stringify(list);
+    persist(t);
+  }
+  function updateSaveNote() {
+    const list = [...unsaved].sort((a, b) => a.no - b.no);
+    if (!list.length) { $("saveNote").hidden = true; return; }
+    const offline = list.every((t) => t.offline);
+    const which = list.length === 1
+      ? `Turn ${list[0].no} (${list[0].name}) was`
+      : `Turns ${list.map((t) => t.no).join(", ")} were`;
+    $("saveMsg").textContent = offline
+      ? "This game is played without the server, so it isn't saved."
+      : `${which} not saved. The server didn't answer.`;
+    $("saveRetry").hidden = offline;
+    $("saveNote").hidden = false;
+  }
+  $("saveRetry").addEventListener("click", () => {
+    for (const t of unsaved) if (!t.offline) persist(t);
+  });
+  $("saveClose").addEventListener("click", () => { unsaved.clear(); updateSaveNote(); });
+
+  // ---------- Give-out ----------
+  const PAL = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#4a3aa7", "#e34948"];
+  const colorOf = (i) => (i < PAL.length ? PAL[i] : null); // players 9+ get a texture instead
+  const swatch = (i) => `<span class="sw ${colorOf(i) ? "" : "tex"}" style="${colorOf(i) ? "background:" + colorOf(i) : ""}"></span>`;
+
+  function openGive() {
+    $("giveWrap").hidden = false;
+    renderGive();
+    const first = $("give").querySelector(".chip");
+    if (first) first.focus();
+  }
+
+  function evenSplit(alloc, total) {
+    const keys = Object.keys(alloc).map(Number).sort((a, b) => a - b);
+    const k = keys.length;
+    if (!k) return;
+    const base = Math.floor(total / k), rem = total % k;
+    keys.forEach((key, j) => (alloc[key] = base + (j < rem ? 1 : 0)));
+  }
+
+  const nextName = () => S.players[(S.seat + 1) % S.players.length].name;
+
+  function renderGive() {
+    const t = S.turn, box = $("give");
+    if (t.summary) return renderSummary();
+    const total = t.pot, alloc = t.alloc;
+    const others = S.players.map((_, i) => i).filter((i) => i !== t.seat);
+    const sel = Object.keys(alloc).map(Number).sort((a, b) => a - b);
+    const used = sel.reduce((s, i) => s + alloc[i], 0);
+    const left = total - used;
+    const pname = (i) => esc(S.players[i].name);
+
+    const segs = sel.filter((i) => alloc[i] > 0).map((i) => {
+      const pct = (alloc[i] / total) * 100;
+      return `<div class="seg-fill ${colorOf(i) ? "" : "tex"}" style="flex:${alloc[i]} 1 0;${colorOf(i) ? "background:" + colorOf(i) : ""}" title="${pname(i)}: ${alloc[i]}">${pct >= 9 ? alloc[i] : ""}</div>`;
+    }).join("") + (left > 0 ? `<div class="seg-fill left" style="flex:${left} 1 0" title="${left} not given out yet">${(left / total) * 100 >= 14 ? left + " left" : ""}</div>` : "");
+
+    box.innerHTML = `
+      <div class="top">
+        <h2 id="giveTitle">Give out</h2>
+        <span class="no">Turn ${t.no}</span>
+      </div>
+      <p class="lead"><strong>${esc(t.name)}</strong> stopped after ${t.streak} in a row and gives out <strong>${total}</strong>.</p>
+      <h3>Who drinks?</h3>
+      <div class="chips">
+        ${others.map((i) => `<button type="button" class="chip" data-r="${i}" aria-pressed="${i in alloc}">${swatch(i)}${pname(i)}</button>`).join("")}
+        ${others.length > 1 ? `<button type="button" class="chip all" data-all="1">Everyone</button>` : ""}
+      </div>
+      ${sel.length ? `
+        <h3>Split</h3>
+        <div class="alloc" role="img" aria-label="${sel.map((i) => `${pname(i)} ${alloc[i]}`).join(", ")}${left ? `, ${left} left` : ""}">${segs}</div>
+        <div class="scale"><span>0</span><span>${total}</span></div>
+        <div class="arows">
+          ${sel.map((i) => `
+            <div class="arow">${swatch(i)}<span class="nm">${pname(i)}</span>
+              <div class="stepper">
+                <button type="button" data-dec="${i}" aria-label="One less for ${pname(i)}" ${alloc[i] <= 0 ? "disabled" : ""}>−</button>
+                <output>${alloc[i]}</output>
+                <button type="button" data-inc="${i}" aria-label="One more for ${pname(i)}" ${left <= 0 ? "disabled" : ""}>+</button>
+              </div>
+            </div>`).join("")}
+        </div>
+        <p class="leftnote ${left === 0 ? "ok" : ""}">${left === 0 ? `All ${total} given out.` : `${left} of ${total} still to give out.`}</p>
+      ` : `<p class="leftnote">Pick one or more players to split ${total} between them.</p>`}
+      <div class="acts">
+        <button type="button" class="ghost" data-act="skip">Skip</button>
+        ${sel.length > 1 ? `<button type="button" class="ghost" data-act="even">Split evenly</button>` : ""}
+        <button type="button" class="primary go" data-act="next" ${left > 0 ? "disabled" : ""}>See totals</button>
+      </div>`;
+  }
+
+  function renderSummary() {
+    const t = S.turn;
+    t.gaveOut = true;
+    persistDrinks(t);
+    const list = Object.entries(t.alloc)
+      .map(([i, n]) => ({ i: Number(i), n }))
+      .filter((x) => x.n > 0)
+      .sort((a, b) => b.n - a.n);
+    const max = Math.max(1, ...list.map((x) => x.n));
+    $("give").innerHTML = `
+      <div class="top">
+        <h2 id="giveTitle">Drinks</h2>
+        <span class="no">Turn ${t.no} totals</span>
+      </div>
+      <div class="sumlist" role="table" aria-label="Drinks per player">
+        ${list.map((x) => `
+          <div class="sumrow" role="row">
+            <span class="nm" role="rowheader">${esc(S.players[x.i].name)}</span>
+            <span class="sumbar" role="cell"><i style="width:calc((100% - 34px) * ${x.n / max})"></i><b>${x.n}</b></span>
+            <span class="from">from ${esc(t.name)}</span>
+          </div>`).join("")}
+      </div>
+      <div class="acts">
+        <button type="button" class="ghost" data-act="back">Back</button>
+        <button type="button" class="primary go" data-act="done">Next: ${esc(nextName())}</button>
+      </div>`;
+    render();
+    $("give").querySelector("[data-act=done]").focus();
+  }
+
+  $("give").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b || b.disabled) return;
+    const t = S.turn, alloc = t.alloc, total = t.pot;
+    if (b.dataset.r !== undefined) {
+      const r = Number(b.dataset.r);
+      if (r in alloc) delete alloc[r]; else alloc[r] = 0;
+      evenSplit(alloc, total);
+    } else if (b.dataset.all) {
+      const others = S.players.map((_, i) => i).filter((i) => i !== t.seat);
+      const allOn = others.every((i) => i in alloc);
+      for (const k of Object.keys(alloc)) delete alloc[k];
+      if (!allOn) others.forEach((i) => (alloc[i] = 0));
+      evenSplit(alloc, total);
+    } else if (b.dataset.inc !== undefined) {
+      alloc[b.dataset.inc]++;
+    } else if (b.dataset.dec !== undefined) {
+      alloc[b.dataset.dec]--;
+    } else if (b.dataset.act === "even") {
+      evenSplit(alloc, total);
+    } else if (b.dataset.act === "next") {
+      t.summary = true;
+    } else if (b.dataset.act === "back") {
+      t.summary = false;
+    } else if (b.dataset.act === "skip") {
+      // Nobody drinks. If a give-out was saved before going back, clear it.
+      for (const k of Object.keys(alloc)) delete alloc[k];
+      if (saveState(t).drinks !== null) persistDrinks(t);
+      t.gaveOut = false;
+      return nextTurn();
+    } else if (b.dataset.act === "done") {
+      return nextTurn();
+    }
+    const keep = b.dataset.inc ?? b.dataset.dec;
+    renderGive();
+    if (keep !== undefined) {
+      const again = $("give").querySelector(`[data-${b.dataset.inc !== undefined ? "inc" : "dec"}="${keep}"]`);
+      if (again && !again.disabled) again.focus();
+    }
+  });
+
+  // ---------- Game over ----------
+  // Totals for this game, per seat.
+  function tally() {
+    const t = S.players.map(() => ({ turns: 0, drunk: 0, given: 0, best: 0 }));
+    for (const turn of S.turns) {
+      const me = t[turn.seat];
+      if (turn.guesses) me.turns++;
+      me.drunk += turn.penalties.reduce((a, b) => a + b, 0);
+      if (turn.won) me.best = Math.max(me.best, turn.pot);
+      if (turn.gaveOut) {
+        for (const [r, n] of Object.entries(turn.alloc)) {
+          t[r].drunk += n;
+          me.given += n;
+        }
+      }
+    }
+    return t;
+  }
+
+  function openOver() {
+    const t = tally();
+    const order = S.players.map((p, i) => ({ p, ...t[i] })).sort((a, b) => b.drunk - a.drunk);
+    $("over").innerHTML = `
+      <div class="top">
+        <h2 id="overTitle">Game over</h2>
+        <span class="no">Game ${S.gameNo} · ${S.turns.length} ${S.turns.length === 1 ? "turn" : "turns"}</span>
+      </div>
+      <table class="overtable">
+        <thead><tr><th>Player</th><th>Turns</th><th>Best</th><th>Given</th><th>Drunk</th></tr></thead>
+        <tbody>
+          ${order.map((x) => `<tr><td>${esc(x.p.name)}</td><td>${x.turns}</td><td>${x.best || "—"}</td><td>${x.given}</td><td>${x.drunk}</td></tr>`).join("")}
+        </tbody>
+      </table>
+      <div class="acts">
+        <button type="button" class="ghost" data-act="close">View table</button>
+        <button type="button" class="primary go" data-act="new">New game</button>
+      </div>`;
+    $("overWrap").hidden = false;
+    $("over").querySelector("[data-act=new]").focus();
+  }
+  $("over").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.act === "close") { $("overWrap").hidden = true; render(); }
+    if (b.dataset.act === "new") newGame();
+  });
+
+  // ---------- Rendering ----------
+  function render(dealt) {
+    const t = S.turn;
+    const playing = S.phase === "guess" && t;
+
+    $("turnNo").textContent = S.phase === "over" ? `Game ${S.gameNo}` : t ? `Turn ${t.no}` : `Game ${S.gameNo}`;
+    $("turnName").textContent = S.phase === "over" ? "Game over" : t ? `${t.name}'s turn` : "Who's playing?";
+
+    const base = $("baseCard");
+    if (S.base) {
+      paintFace(base, S.base);
+      if (dealt && !reduce) { base.classList.remove("deal"); void base.offsetWidth; base.classList.add("deal"); }
+    } else {
+      base.className = "card empty";
+      base.innerHTML = "";
+      base.removeAttribute("aria-label");
+    }
+    const n = S.draw.length;
+    $("deckCount").textContent = `${n} left`;
+    $("deckCard").className = n ? "card back" : "card empty";
+
+    // The ladder: three steps worth 2, then the pot doubling.
+    const streak = t ? t.streak : 0;
+    const shown = Math.max(STREAK + 4, streak + 2);
+    let ladder = "";
+    for (let i = 1; i <= shown; i++) {
+      if (i === STREAK + 1) ladder += `<span class="sep">pot</span>`;
+      const cls = i <= streak ? "done" : i === streak + 1 && playing ? "next" : "";
+      ladder += `<span class="step ${cls}">${worth(i - 1)}</span>`;
+    }
+    $("ladder").innerHTML = ladder;
+
+    const v = $("verdict");
+    if (S.verdict) {
+      if (v.dataset.id !== String(S.verdict.id)) {
+        v.className = `verdict ${S.verdict.cls}`;
+        v.innerHTML = S.verdict.text;
+        v.dataset.id = String(S.verdict.id);
+        if (!reduce) { void v.offsetWidth; v.classList.add("slam"); }
+      }
+    } else {
+      v.className = "verdict";
+      v.innerHTML = "";
+      v.dataset.id = "";
+    }
+
+    $("upBtn").disabled = $("downBtn").disabled = !playing || busy;
+    const stopBtn = $("stopBtn");
+    stopBtn.hidden = !(playing && streak >= STREAK);
+    stopBtn.disabled = busy;
+    if (!stopBtn.hidden) stopBtn.innerHTML = `Stop and give out <b>${potOf(streak)}</b>`;
+
+    const st = $("status");
+    if (S.phase === "slip") {
+      st.innerHTML = `<strong>Who's playing?</strong><br>Pick the players to deal the first card.`;
+    } else if (S.phase === "over") {
+      st.innerHTML = `<strong>The game is over.</strong><br>Press New game to play again.`;
+    } else if (S.phase === "give") {
+      st.innerHTML = `<strong>${esc(t.name)} gives out ${t.pot}.</strong><br>Split it between the other players.`;
+    } else if (streak < STREAK) {
+      const need = STREAK - streak;
+      st.innerHTML = `<strong>${esc(t.name)}</strong> needs ${need} more right in a row. A wrong guess costs <strong>2</strong>.`;
+    } else {
+      const pot = potOf(streak), next = worth(streak);
+      st.innerHTML = `<strong>Pot: ${pot}.</strong> Get the next one right and it grows to ${next}. Get it wrong and ${esc(t.name)} drinks <strong>${next}</strong>. Or stop now and give out ${pot}.`;
+    }
+    $("endBtn").textContent = S.phase === "over" ? "New game" : "End game";
+    $("endBtn").disabled = S.phase === "slip" || S.phase === "give" || busy;
+
+    const tl = tally();
+    $("seats").innerHTML = S.players.length
+      ? S.players.map((p, i) => {
+          const now = t && t.seat === i && S.phase !== "over";
+          const parts = [`drunk ${tl[i].drunk}`];
+          if (tl[i].given) parts.push(`gave ${tl[i].given}`);
+          return `<li class="${now ? "now" : ""}"><span class="mark">${now ? "▶" : ""}</span><span class="nm">${esc(p.name)}</span><span class="amt">${parts.join(" · ")}</span></li>`;
+        }).join("")
+      : `<li><span></span><span style="color:var(--muted)">No players yet</span><span></span></li>`;
+    $("log").innerHTML = S.log.map((l) => `<li>${l}</li>`).join("");
+  }
+
+  $("upBtn").addEventListener("click", () => guess(1));
+  $("downBtn").addEventListener("click", () => guess(-1));
+  $("stopBtn").addEventListener("click", stop);
+  $("endBtn").addEventListener("click", endGame);
+  document.addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!$("slipWrap").hidden || !$("giveWrap").hidden || !$("overWrap").hidden) return;
+    if (e.target.closest("input, select, textarea")) return;
+    if (e.key === "ArrowUp") { e.preventDefault(); guess(1); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); guess(-1); }
+  });
+
+  newGame();
+})();
+</script>
+
+</body></html>

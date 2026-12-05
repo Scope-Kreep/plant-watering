@@ -1,4 +1,4 @@
-//! Players, game sessions, bets and drinks.
+//! Players, game sessions, bets, drinks and penalties.
 //!
 //! Only events are stored. Every statistic is computed from the history, so a new
 //! game can reuse these tables by adding an entry to [`GAMES`].
@@ -7,6 +7,7 @@ use std::collections::HashMap;
 
 use jiff::Timestamp;
 use toasty::Db;
+use toasty::db::Transaction;
 use topcoat::Result;
 
 /// A game listed on the games page.
@@ -16,17 +17,92 @@ pub struct Game {
     pub title: &'static str,
     pub description: &'static str,
     pub path: &'static str,
-    /// The values a bet and a winner may take.
+    /// The values a bet may take.
     pub choices: &'static [&'static str],
+    /// The values a session's winner may take.
+    pub outcomes: &'static [&'static str],
+    pub payout: Payout,
+    /// What one session is called on the players page.
+    pub unit: Unit,
+    /// Show each player's biggest give-out on the players page.
+    pub show_best: bool,
 }
 
-pub const GAMES: &[Game] = &[Game {
-    slug: "horse-race",
-    title: "Horse Race",
-    description: "Four aces race up a track of face-down cards. Back a suit and hand out sips when it wins.",
-    path: "/games/horse-race",
-    choices: &["hearts", "spades", "diamonds", "clubs"],
-}];
+/// How much a winning bet gives out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Payout {
+    /// Twice the bet. The bet is between 1 and [`MAX_BET`].
+    DoubleBet,
+    /// The bet is the pot itself: a power of two from 2 to [`MAX_POT`]. A bet
+    /// that did not win has amount 0.
+    Pot,
+}
+
+impl Payout {
+    pub fn gives_out(self, amount: u32) -> u32 {
+        match self {
+            Payout::DoubleBet => amount * 2,
+            Payout::Pot => amount,
+        }
+    }
+
+    fn valid_amount(self, amount: u32, won: bool) -> bool {
+        match self {
+            Payout::DoubleBet => (1..=MAX_BET).contains(&amount),
+            Payout::Pot if won => (2..=MAX_POT).contains(&amount) && amount.is_power_of_two(),
+            Payout::Pot => amount == 0,
+        }
+    }
+}
+
+pub struct Unit {
+    pub one: &'static str,
+    pub many: &'static str,
+    /// Heading of the column that counts sessions.
+    pub heading: &'static str,
+}
+
+/// The unit of the leaderboard that adds up every game.
+pub const ALL_GAMES: Unit = Unit {
+    one: "game",
+    many: "games",
+    heading: "Played",
+};
+
+pub const GAMES: &[Game] = &[
+    Game {
+        slug: "horse-race",
+        title: "Horse Race",
+        description: "Four aces race up a track of face-down cards. Back a suit and hand out sips when it wins.",
+        path: "/games/horse-race",
+        choices: &["hearts", "spades", "diamonds", "clubs"],
+        outcomes: &["hearts", "spades", "diamonds", "clubs"],
+        payout: Payout::DoubleBet,
+        unit: Unit {
+            one: "race",
+            many: "races",
+            heading: "Races",
+        },
+        show_best: false,
+    },
+    Game {
+        slug: "higher-or-lower",
+        title: "Higher or Lower",
+        description: "Beat the dealer three times in a row, then let the pot double for as long as you dare. Every miss is yours to drink.",
+        path: "/games/higher-or-lower",
+        // One bet per turn: the player is out to stop with a pot. The turn
+        // either ends that way or the game is ended before they stop.
+        choices: &["stopped"],
+        outcomes: &["stopped", "ended"],
+        payout: Payout::Pot,
+        unit: Unit {
+            one: "turn",
+            many: "turns",
+            heading: "Turns",
+        },
+        show_best: true,
+    },
+];
 
 pub fn game(slug: &str) -> Option<&'static Game> {
     GAMES.iter().find(|g| g.slug == slug)
@@ -34,7 +110,10 @@ pub fn game(slug: &str) -> Option<&'static Game> {
 
 pub const NAME_MAX_CHARS: usize = 24;
 pub const MAX_BET: u32 = 99;
+/// The game itself has no cap. This only stops absurd values from a client.
+pub const MAX_POT: u32 = 1 << 20;
 pub const MAX_PLAYERS_PER_SESSION: usize = 12;
+pub const MAX_PENALTIES_PER_SESSION: usize = 1000;
 
 #[derive(Debug, toasty::Model)]
 pub struct Player {
@@ -92,6 +171,20 @@ pub struct Drink {
     pub session_id: u64,
     pub giver_id: u64,
     pub receiver_id: u64,
+    pub sips: u32,
+}
+
+/// Sips a player drinks because of the game itself, such as a wrong guess
+/// against the dealer, rather than sips another player gave them.
+#[derive(Debug, toasty::Model)]
+pub struct Penalty {
+    #[key]
+    #[auto]
+    pub id: u64,
+
+    #[index]
+    pub session_id: u64,
+    pub player_id: u64,
     pub sips: u32,
 }
 
@@ -257,17 +350,20 @@ pub struct NewBet {
     pub amount: u32,
 }
 
-/// Stores a finished game with its bets and returns the session id.
-pub async fn record_session(
+pub struct NewPenalty {
+    pub player_id: u64,
+    pub sips: u32,
+}
+
+/// Checks a game result before it is stored.
+async fn check_session(
     db: &mut Db,
-    game_slug: &str,
+    game: &Game,
     winner: &str,
     bets: &[NewBet],
-) -> Result<std::result::Result<u64, Rejected>> {
-    let Some(game) = game(game_slug) else {
-        return Ok(Err(Rejected::Invalid("Unknown game.")));
-    };
-    if !game.choices.contains(&winner) {
+    penalties: &[NewPenalty],
+) -> Result<std::result::Result<(), Rejected>> {
+    if !game.outcomes.contains(&winner) {
         return Ok(Err(Rejected::Invalid("Unknown winner.")));
     }
     if bets.is_empty() || bets.len() > MAX_PLAYERS_PER_SESSION {
@@ -286,9 +382,73 @@ pub async fn record_session(
         if !game.choices.contains(&bet.choice.as_str()) {
             return Ok(Err(Rejected::Invalid("Unknown choice.")));
         }
-        if !(1..=MAX_BET).contains(&bet.amount) {
-            return Ok(Err(Rejected::Invalid("Bets must be between 1 and 99.")));
+        if !game.payout.valid_amount(bet.amount, bet.choice == winner) {
+            return Ok(Err(Rejected::Invalid(match game.payout {
+                Payout::DoubleBet => "Bets must be between 1 and 99.",
+                Payout::Pot => "Invalid pot.",
+            })));
         }
+    }
+    if penalties.len() > MAX_PENALTIES_PER_SESSION {
+        return Ok(Err(Rejected::Invalid("Too many penalties.")));
+    }
+    for p in penalties {
+        if !bets.iter().any(|b| b.player_id == p.player_id) {
+            return Ok(Err(Rejected::Invalid(
+                "Penalties can only go to players in the game.",
+            )));
+        }
+        if !(1..=MAX_POT).contains(&p.sips) {
+            return Ok(Err(Rejected::Invalid("Invalid penalty.")));
+        }
+    }
+    Ok(Ok(()))
+}
+
+/// Writes the bets and penalties of a session.
+async fn write_details(
+    tx: &mut Transaction<'_>,
+    session_id: u64,
+    winner: &str,
+    bets: &[NewBet],
+    penalties: &[NewPenalty],
+) -> Result<()> {
+    for bet in bets {
+        toasty::create!(Bet {
+            session_id,
+            player_id: bet.player_id,
+            choice: bet.choice.clone(),
+            amount: bet.amount,
+            won: bet.choice == winner,
+        })
+        .exec(&mut *tx)
+        .await?;
+    }
+    for p in penalties {
+        toasty::create!(Penalty {
+            session_id,
+            player_id: p.player_id,
+            sips: p.sips,
+        })
+        .exec(&mut *tx)
+        .await?;
+    }
+    Ok(())
+}
+
+/// Stores a game with its bets and penalties and returns the session id.
+pub async fn record_session(
+    db: &mut Db,
+    game_slug: &str,
+    winner: &str,
+    bets: &[NewBet],
+    penalties: &[NewPenalty],
+) -> Result<std::result::Result<u64, Rejected>> {
+    let Some(game) = game(game_slug) else {
+        return Ok(Err(Rejected::Invalid("Unknown game.")));
+    };
+    if let Err(r) = check_session(db, game, winner, bets, penalties).await? {
+        return Ok(Err(r));
     }
 
     let mut tx = db.transaction().await?;
@@ -298,19 +458,77 @@ pub async fn record_session(
     })
     .exec(&mut tx)
     .await?;
-    for bet in bets {
-        toasty::create!(Bet {
-            session_id: session.id,
-            player_id: bet.player_id,
-            choice: bet.choice.clone(),
-            amount: bet.amount,
-            won: bet.choice == winner,
-        })
-        .exec(&mut tx)
-        .await?;
-    }
+    write_details(&mut tx, session.id, winner, bets, penalties).await?;
     tx.commit().await?;
     Ok(Ok(session.id))
+}
+
+/// Replaces the winner, bets and penalties of a stored session. A game that
+/// saves while it is still going, like a turn in Higher or Lower, sends its
+/// latest state here. Drinks already given out must still fit the new result.
+pub async fn update_session(
+    db: &mut Db,
+    session_id: u64,
+    game_slug: &str,
+    winner: &str,
+    bets: &[NewBet],
+    penalties: &[NewPenalty],
+) -> Result<std::result::Result<(), Rejected>> {
+    let Some(mut session) = GameSession::filter_by_id(session_id)
+        .first()
+        .exec(db)
+        .await?
+    else {
+        return Ok(Err(Rejected::Invalid("Unknown session.")));
+    };
+    let Some(game) = game(&session.game) else {
+        return Ok(Err(Rejected::Invalid("Unknown game.")));
+    };
+    if game.slug != game_slug {
+        return Ok(Err(Rejected::Invalid("A session cannot change game.")));
+    }
+    if let Err(r) = check_session(db, game, winner, bets, penalties).await? {
+        return Ok(Err(r));
+    }
+    let stakes: Vec<Stake> = bets
+        .iter()
+        .map(|b| Stake {
+            player_id: b.player_id,
+            won: b.choice == winner,
+            amount: b.amount,
+        })
+        .collect();
+    let drinks: Vec<NewDrink> = Drink::filter_by_session_id(session_id)
+        .exec(db)
+        .await?
+        .into_iter()
+        .map(|d| NewDrink {
+            giver_id: d.giver_id,
+            receiver_id: d.receiver_id,
+            sips: d.sips,
+        })
+        .collect();
+    if let Err(r) = check_drinks(db, game, &stakes, &drinks).await? {
+        return Ok(Err(r));
+    }
+
+    let mut tx = db.transaction().await?;
+    session
+        .update()
+        .winner(winner.to_string())
+        .exec(&mut tx)
+        .await?;
+    Bet::filter_by_session_id(session_id)
+        .delete()
+        .exec(&mut tx)
+        .await?;
+    Penalty::filter_by_session_id(session_id)
+        .delete()
+        .exec(&mut tx)
+        .await?;
+    write_details(&mut tx, session_id, winner, bets, penalties).await?;
+    tx.commit().await?;
+    Ok(Ok(()))
 }
 
 pub struct NewDrink {
@@ -319,34 +537,43 @@ pub struct NewDrink {
     pub sips: u32,
 }
 
-/// Replaces every drink in a session. Saving again after the give-out is
-/// changed overwrites the earlier result instead of adding to it.
-pub async fn replace_drinks(
+/// What a bet means for the give-out.
+struct Stake {
+    player_id: u64,
+    won: bool,
+    amount: u32,
+}
+
+/// Checks a give-out against the bets of its session.
+async fn check_drinks(
     db: &mut Db,
-    session_id: u64,
+    game: &Game,
+    stakes: &[Stake],
     drinks: &[NewDrink],
 ) -> Result<std::result::Result<(), Rejected>> {
-    if GameSession::filter_by_id(session_id)
-        .first()
-        .exec(db)
-        .await?
-        .is_none()
-    {
-        return Ok(Err(Rejected::Invalid("Unknown session.")));
-    }
-    let bets = Bet::filter_by_session_id(session_id).exec(db).await?;
+    // In a game where everyone bets, drinks go to the other bettors. In a game
+    // with one player per session, they go to anyone else at the table, so
+    // any active player may receive them.
+    let active: Vec<u64> = match game.payout {
+        Payout::DoubleBet => Vec::new(),
+        Payout::Pot => active_players(db).await?.iter().map(|p| p.id).collect(),
+    };
 
-    // A winner may give out at most twice their bet, and only to others in the game.
-    let mut left: HashMap<u64, u32> = bets
+    // A winner may give out at most what they won, and never to themselves.
+    let mut left: HashMap<u64, u32> = stakes
         .iter()
         .filter(|b| b.won)
-        .map(|b| (b.player_id, b.amount * 2))
+        .map(|b| (b.player_id, game.payout.gives_out(b.amount)))
         .collect();
     for d in drinks {
         if d.sips == 0 || d.giver_id == d.receiver_id {
             return Ok(Err(Rejected::Invalid("Invalid drink.")));
         }
-        if !bets.iter().any(|b| b.player_id == d.receiver_id) {
+        let receiver_ok = match game.payout {
+            Payout::DoubleBet => stakes.iter().any(|b| b.player_id == d.receiver_id),
+            Payout::Pot => active.contains(&d.receiver_id),
+        };
+        if !receiver_ok {
             return Ok(Err(Rejected::Invalid(
                 "Drinks can only go to players in the game.",
             )));
@@ -360,6 +587,39 @@ pub async fn replace_drinks(
             )));
         };
         *budget = rest;
+    }
+    Ok(Ok(()))
+}
+
+/// Replaces every drink in a session. Saving again after the give-out is
+/// changed overwrites the earlier result instead of adding to it.
+pub async fn replace_drinks(
+    db: &mut Db,
+    session_id: u64,
+    drinks: &[NewDrink],
+) -> Result<std::result::Result<(), Rejected>> {
+    let Some(session) = GameSession::filter_by_id(session_id)
+        .first()
+        .exec(db)
+        .await?
+    else {
+        return Ok(Err(Rejected::Invalid("Unknown session.")));
+    };
+    let Some(game) = game(&session.game) else {
+        return Ok(Err(Rejected::Invalid("Unknown game.")));
+    };
+    let stakes: Vec<Stake> = Bet::filter_by_session_id(session_id)
+        .exec(db)
+        .await?
+        .into_iter()
+        .map(|b| Stake {
+            player_id: b.player_id,
+            won: b.won,
+            amount: b.amount,
+        })
+        .collect();
+    if let Err(r) = check_drinks(db, game, &stakes, drinks).await? {
+        return Ok(Err(r));
     }
 
     let mut tx = db.transaction().await?;
@@ -388,10 +648,18 @@ pub struct Line {
     pub played: u32,
     pub wins: u32,
     pub sips_given: u32,
+    /// Sips given by other players plus penalties.
     pub sips_drunk: u32,
+    /// The most this player could give out from one win.
+    pub best: u32,
 }
 
 impl Line {
+    /// Whether the player took part at all: played, gave or drank.
+    pub fn is_active(&self) -> bool {
+        self.played > 0 || self.sips_given > 0 || self.sips_drunk > 0
+    }
+
     pub fn win_rate(&self) -> String {
         if self.played == 0 {
             "—".to_string()
@@ -406,6 +674,7 @@ impl Line {
 
 pub struct Table {
     pub sessions: u32,
+    /// Every sip drunk: given out and penalties.
     pub sips: u32,
     pub lines: Vec<Line>,
 }
@@ -426,8 +695,15 @@ pub async fn stats(db: &mut Db) -> Result<Stats> {
     let sessions = GameSession::all().exec(db).await?;
     let bets = Bet::all().exec(db).await?;
     let drinks = Drink::all().exec(db).await?;
+    let penalties = Penalty::all().exec(db).await?;
 
     let game_of: HashMap<u64, &str> = sessions.iter().map(|s| (s.id, s.game.as_str())).collect();
+    let payout_of = |session_id: u64| {
+        game_of
+            .get(&session_id)
+            .and_then(|slug| game(slug))
+            .map_or(Payout::DoubleBet, |g| g.payout)
+    };
 
     let build = |only: Option<&str>| -> Table {
         let in_scope = |session_id: u64| {
@@ -448,17 +724,27 @@ pub async fn stats(db: &mut Db) -> Result<Stats> {
         for b in bets.iter().filter(|b| in_scope(b.session_id)) {
             if let Some(&i) = index.get(&b.player_id) {
                 lines[i].played += 1;
-                lines[i].wins += u32::from(b.won);
+                if b.won {
+                    lines[i].wins += 1;
+                    let gives = payout_of(b.session_id).gives_out(b.amount);
+                    lines[i].best = lines[i].best.max(gives);
+                }
             }
         }
-        let mut sips = 0;
+        let mut sips = 0u32;
         for d in drinks.iter().filter(|d| in_scope(d.session_id)) {
-            sips += d.sips;
+            sips = sips.saturating_add(d.sips);
             if let Some(&i) = index.get(&d.giver_id) {
-                lines[i].sips_given += d.sips;
+                lines[i].sips_given = lines[i].sips_given.saturating_add(d.sips);
             }
             if let Some(&i) = index.get(&d.receiver_id) {
-                lines[i].sips_drunk += d.sips;
+                lines[i].sips_drunk = lines[i].sips_drunk.saturating_add(d.sips);
+            }
+        }
+        for p in penalties.iter().filter(|p| in_scope(p.session_id)) {
+            sips = sips.saturating_add(p.sips);
+            if let Some(&i) = index.get(&p.player_id) {
+                lines[i].sips_drunk = lines[i].sips_drunk.saturating_add(p.sips);
             }
         }
         lines.sort_by(|a, b| {
@@ -509,6 +795,28 @@ mod tests {
     fn bad_names_are_rejected() {
         assert_eq!(clean_name("   "), Err(Rejected::NameEmpty));
         assert_eq!(clean_name(&"x".repeat(25)), Err(Rejected::NameTooLong));
+    }
+
+    #[test]
+    fn pots_are_powers_of_two_and_lost_turns_have_none() {
+        let pot = Payout::Pot;
+        for ok in [2, 4, 8, 1024, MAX_POT] {
+            assert!(pot.valid_amount(ok, true), "{ok}");
+        }
+        for bad in [0, 1, 3, 6, MAX_POT * 2] {
+            assert!(!pot.valid_amount(bad, true), "{bad}");
+        }
+        assert!(pot.valid_amount(0, false));
+        assert!(!pot.valid_amount(2, false));
+        assert_eq!(pot.gives_out(8), 8);
+    }
+
+    #[test]
+    fn bets_give_out_double() {
+        let bet = Payout::DoubleBet;
+        assert!(bet.valid_amount(1, true) && bet.valid_amount(99, false));
+        assert!(!bet.valid_amount(0, false) && !bet.valid_amount(100, true));
+        assert_eq!(bet.gives_out(5), 10);
     }
 
     #[test]

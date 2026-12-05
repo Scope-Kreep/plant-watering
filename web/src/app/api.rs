@@ -7,7 +7,9 @@ use topcoat::{
 };
 
 use crate::db::db;
-use crate::features::games::{self, Created, NewBet, NewDrink, Player, Rejected, active_players};
+use crate::features::games::{
+    self, Created, NewBet, NewDrink, NewPenalty, Player, Rejected, active_players,
+};
 
 type Reply = (StatusCode, Json<Value>);
 
@@ -64,6 +66,9 @@ struct SessionInput {
     game: String,
     winner: String,
     bets: Vec<BetInput>,
+    /// Sips the game itself made players drink. Most games send none.
+    #[serde(default)]
+    penalties: Vec<PenaltyInput>,
 }
 
 #[derive(Deserialize)]
@@ -73,20 +78,42 @@ struct BetInput {
     amount: u32,
 }
 
-/// Stores a finished game and its bets. Returns the new session id.
+#[derive(Deserialize)]
+struct PenaltyInput {
+    player_id: u64,
+    sips: u32,
+}
+
+impl SessionInput {
+    fn split(self) -> (String, String, Vec<NewBet>, Vec<NewPenalty>) {
+        let bets = self
+            .bets
+            .into_iter()
+            .map(|b| NewBet {
+                player_id: b.player_id,
+                choice: b.choice,
+                amount: b.amount,
+            })
+            .collect();
+        let penalties = self
+            .penalties
+            .into_iter()
+            .map(|p| NewPenalty {
+                player_id: p.player_id,
+                sips: p.sips,
+            })
+            .collect();
+        (self.game, self.winner, bets, penalties)
+    }
+}
+
+/// Stores a game with its bets and penalties. Returns the new session id.
 #[route(POST "./sessions")]
 async fn create_session(cx: &Cx, Json(input): Json<SessionInput>) -> Result<Reply> {
-    let bets: Vec<NewBet> = input
-        .bets
-        .into_iter()
-        .map(|b| NewBet {
-            player_id: b.player_id,
-            choice: b.choice,
-            amount: b.amount,
-        })
-        .collect();
+    let (game, winner, bets, penalties) = input.split();
+    let mut db = db(cx);
     Ok(
-        match games::record_session(&mut db(cx), &input.game, &input.winner, &bets).await? {
+        match games::record_session(&mut db, &game, &winner, &bets, &penalties).await? {
             Ok(id) => (StatusCode::CREATED, Json(json!({ "id": id }))),
             Err(r) => rejected(&r),
         },
@@ -94,6 +121,21 @@ async fn create_session(cx: &Cx, Json(input): Json<SessionInput>) -> Result<Repl
 }
 
 path_param!(session_id: u64 else not_found);
+
+/// Replaces the winner, bets and penalties of a session, for games that save
+/// while they are still going.
+#[route(PUT "./sessions/{session_id}")]
+async fn put_session(cx: &Cx, Json(input): Json<SessionInput>) -> Result<Reply> {
+    let id = *session_id(cx)?;
+    let (game, winner, bets, penalties) = input.split();
+    let mut db = db(cx);
+    Ok(
+        match games::update_session(&mut db, id, &game, &winner, &bets, &penalties).await? {
+            Ok(()) => (StatusCode::OK, Json(json!({ "id": id }))),
+            Err(r) => rejected(&r),
+        },
+    )
+}
 
 #[derive(Deserialize)]
 struct DrinksInput {
