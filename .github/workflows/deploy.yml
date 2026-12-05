@@ -92,6 +92,8 @@ jobs:
     env:
       SERVICE: plant-web
       INSTALL_PATH: /opt/plant
+      # WorkingDirectory of plant-web.service, where the app keeps data.db.
+      DATA_PATH: /var/lib/plant-web
       PORT: /dev/serial/by-id/usb-Arduino_LLC_Arduino_Leonardo-if00
       BAUD: 57600
     steps:
@@ -119,7 +121,9 @@ jobs:
           rm -rf "$PREV"
           mkdir -p "$INSTALL_PATH"
 
-          if [ -d "$INSTALL_PATH/web" ]; then
+          # `web` is a file, so test with -e. With -d the old binary was never
+          # kept, and a failed deploy left no binary to restart.
+          if [ -e "$INSTALL_PATH/web" ]; then
             mkdir -p "$PREV"
             cp -a "$INSTALL_PATH/web" "$PREV/"
           fi
@@ -130,6 +134,21 @@ jobs:
           fi
 
           sudo systemctl stop "$SERVICE"
+
+          # Copy the database while the app is stopped, before a new build can
+          # run its migrations. Keeps the 5 newest copies. A failed copy only
+          # warns, so it never blocks a deploy.
+          backup_db() {
+            [ -f "$DATA_PATH/data.db" ] || return 0
+            local dir="$INSTALL_PATH/backups/predeploy-$(date +%Y%m%d-%H%M%S)"
+            # `set -e` does not apply inside an `if` condition, so check explicitly.
+            mkdir -p "$dir" && cp -a "$DATA_PATH"/data.db* "$dir/" || return 1
+            ls -1d "$INSTALL_PATH"/backups/predeploy-* | sort | head -n -5 | xargs -r rm -rf
+            echo "database copied to $dir"
+          }
+          if ! backup_db; then
+            echo "::warning::Could not copy $DATA_PATH/data.db before deploying"
+          fi
 
           if [ -f dist/firmware.hex ]; then
             stty -F "$PORT" 1200

@@ -3,6 +3,7 @@ use tokio::sync::broadcast::{self, error::RecvError};
 use topcoat::context::{Cx, context};
 
 pub mod chart;
+pub mod games;
 pub mod moisture;
 pub mod state;
 pub mod stepper;

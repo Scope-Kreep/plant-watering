@@ -1,0 +1,11 @@
+[Unit]
+Description=Copy the plant database every night
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=10min
+# If the Pi was off at 03:30, take the copy when it starts again.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

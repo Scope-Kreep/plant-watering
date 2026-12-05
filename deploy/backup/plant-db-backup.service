@@ -1,0 +1,11 @@
+[Unit]
+Description=Copy the plant database
+After=plant-web.service
+
+[Service]
+Type=oneshot
+User=plante
+ExecStart=/usr/bin/python3 /usr/local/bin/plant-db-backup.py /var/lib/plant-web/data.db /var/lib/plant-web/backups 14
+# Stay out of the way of the app and the serial reader.
+Nice=10
+IOSchedulingClass=idle
