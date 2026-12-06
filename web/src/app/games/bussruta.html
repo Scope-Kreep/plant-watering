@@ -1,0 +1,1380 @@
+<!doctype html><html lang="en"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bussruta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rye&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+  :root {
+    color-scheme: dark;
+    --felt: #1f4a39;
+    --felt-deep: #153426;
+    --felt-line: #2f6450;
+    --rail: #4a2f1c;
+    --card: #f5f1e6;
+    --card-edge: #d8d0bb;
+    --ink: #1c1a17;
+    --red: #b3302a;
+    --brass: #d9aa4c;
+    --text: #ebe6d6;
+    --muted: #a4bba9;
+    --miss: #e0726b;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { background: var(--felt-deep); }
+  body {
+    margin: 0;
+    color: var(--text);
+    font: 15px/1.5 "Barlow", system-ui, sans-serif;
+    padding-inline: 16px;
+    padding-block: 20px 40px;
+    background: radial-gradient(ellipse at 50% 20%, var(--felt) 0%, var(--felt-deep) 75%);
+    min-height: 100%;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; display: grid; gap: 20px; }
+  header h1 {
+    font-family: "Rye", Georgia, serif; font-weight: 400;
+    font-size: clamp(28px, 6vw, 42px); line-height: 1.05;
+    margin: 0 0 6px; color: var(--brass); text-wrap: balance;
+  }
+  header p { margin: 0; color: var(--muted); max-width: 62ch; }
+  .rules {
+    display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px;
+    font-family: "Barlow Condensed", sans-serif; font-size: 14px; letter-spacing: .03em;
+  }
+  .rules span { display: inline-flex; align-items: center; gap: 6px; }
+  .tag {
+    display: inline-grid; place-items: center; min-width: 26px; height: 20px; padding: 0 5px;
+    border-radius: 4px; font-weight: 700; background: var(--felt-deep); border: 1px solid var(--felt-line); color: var(--brass);
+  }
+  .homelink {
+    display: inline-block; margin-bottom: 10px; text-decoration: none;
+    font-family: "Barlow Condensed", sans-serif; font-size: 15px; letter-spacing: .04em; color: var(--muted);
+  }
+  .homelink:hover { color: var(--text); }
+  .homelink:focus-visible { outline: 2px solid var(--card); outline-offset: 2px; border-radius: 2px; }
+
+  .table { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
+  @media (max-width: 720px) { .table { grid-template-columns: minmax(0, 1fr); } }
+
+  /* The table with the pyramid */
+  .felt {
+    position: relative;
+    display: grid; gap: 14px; justify-items: center;
+    padding: 18px 12px 20px;
+    border-radius: 14px;
+    background: var(--felt);
+    border: 6px solid var(--rail);
+    box-shadow: inset 0 0 40px rgba(0,0,0,.35), 0 10px 30px rgba(0,0,0,.35);
+    overflow: hidden;
+  }
+  .felt.miss { animation: shake .45s ease; }
+  .felt.miss::after { content: ""; position: absolute; inset: 0; background: var(--red); opacity: 0; animation: flash .7s ease-out; pointer-events: none; }
+  .felt.hit { animation: glow .8s ease; }
+  @keyframes flash { 0% { opacity: .5; } 100% { opacity: 0; } }
+  @keyframes shake { 20% { transform: translateX(-8px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
+  @keyframes glow { 0% { box-shadow: inset 0 0 40px rgba(0,0,0,.35), 0 0 0 0 rgba(217,170,76,.7); } 100% { box-shadow: inset 0 0 40px rgba(0,0,0,.35), 0 0 0 18px rgba(217,170,76,0); } }
+
+  .who { display: grid; justify-items: center; gap: 2px; text-align: center; }
+  .who .eyebrow { font-family: "Barlow Condensed", sans-serif; font-size: 13px; letter-spacing: .24em; text-transform: uppercase; color: var(--muted); }
+  .who .name { font-family: "Rye", Georgia, serif; font-size: clamp(24px, 6vw, 34px); line-height: 1.1; color: var(--brass); overflow-wrap: anywhere; }
+
+  .cap { font-family: "Barlow Condensed", sans-serif; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+  .card { width: 100%; height: 100%; border-radius: 6px; position: relative; user-select: none; }
+  .face {
+    background: var(--card); border: 1px solid var(--card-edge); color: var(--ink);
+    box-shadow: 0 2px 4px rgba(0,0,0,.35);
+    font-family: "Barlow Condensed", sans-serif;
+  }
+  .face.red { color: var(--red); }
+  .face .r { position: absolute; top: 3px; left: 5px; font-weight: 700; font-size: calc(var(--cw) * .3); line-height: 1; }
+  .face .s { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--cw) * .48); padding-top: 10%; }
+  .back {
+    border: 3px solid var(--card);
+    background: repeating-linear-gradient(45deg, #8a2a24 0 4px, #a8372f 4px 8px);
+    box-shadow: 0 2px 4px rgba(0,0,0,.35);
+  }
+
+  /* One card on the table. It turns over in 3D. */
+  .slot {
+    position: relative; flex: none;
+    width: var(--cw); height: calc(var(--cw) * 1.4);
+    perspective: 600px; border-radius: 6px;
+    padding: 0; border: 0; background: none; font: inherit; color: inherit; text-transform: none; letter-spacing: 0;
+  }
+  button.slot { cursor: pointer; transition: transform .15s ease; }
+  button.slot:hover { transform: translateY(-4px); filter: none; }
+  button.slot:disabled { cursor: default; opacity: 1; transform: none; }
+  button.slot:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
+  .flip3d { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .45s cubic-bezier(.3,.7,.3,1); }
+  .flip3d.instant { transition: none; }
+  .flip3d > .card { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .flip3d > .face { transform: rotateY(180deg); }
+  .flip3d.flipped { transform: rotateY(180deg); }
+  .slot.next .back, button.slot:not(:disabled) .back { box-shadow: 0 0 0 2px var(--brass), 0 0 14px rgba(217,170,76,.55); }
+  .slot.good .face { box-shadow: 0 0 0 3px var(--brass), 0 2px 4px rgba(0,0,0,.35); }
+  .slot.bad .face { box-shadow: 0 0 0 3px var(--miss), 0 0 16px rgba(224,114,107,.7); }
+  .slot.knock { animation: knock .5s ease; }
+  @keyframes knock { 20% { transform: translateX(-5px) rotate(-3deg); } 40% { transform: translateX(5px) rotate(3deg); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+  .badge {
+    position: absolute; top: -7px; right: -7px; z-index: 2;
+    min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px;
+    display: grid; place-items: center;
+    font: 700 13px/1 "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums;
+    background: var(--brass); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.4);
+  }
+
+  /* The pyramid: five rows, the bottom one worth 1 sip and the top one 5 */
+  .pyr { --cw: clamp(40px, 12.4vw, 66px); display: grid; gap: 7px; width: 100%; }
+  .tier { display: grid; grid-template-columns: 30px minmax(0, 1fr) 30px; align-items: center; transition: opacity .2s ease; }
+  .tier .row { display: flex; justify-content: center; gap: clamp(4px, 1.4vw, 8px); }
+  .tier .sips {
+    justify-self: start; display: grid; justify-items: center; line-height: 1;
+    font: 700 18px "Barlow Condensed", sans-serif; color: var(--brass); font-variant-numeric: tabular-nums;
+  }
+  .tier .sips small { font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+  .tier.dim { opacity: .4; }
+  .tier.now .sips { color: var(--card); }
+
+  /* Tie for the most cards: each tied player draws one */
+  .duel { --cw: clamp(56px, 17vw, 82px); display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 18px; padding: 4px 0; }
+  .duel .pile { display: grid; gap: 6px; justify-items: center; max-width: calc(var(--cw) + 30px); }
+  .duel .pile .cap { white-space: normal; text-align: center; overflow-wrap: anywhere; text-transform: none; letter-spacing: .02em; font-size: 14px; color: var(--text); }
+  .duel .pile.low .cap { color: var(--miss); font-weight: 700; }
+
+  .verdict {
+    min-height: 1.3em; margin: 0; text-align: center; text-wrap: balance;
+    font-family: "Rye", Georgia, serif; font-size: clamp(22px, 6vw, 30px); line-height: 1.1;
+  }
+  .verdict.good { color: var(--brass); }
+  .verdict.bad { color: var(--miss); }
+  .verdict.even { color: var(--card); }
+  .verdict.slam { animation: slam .45s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes slam { 0% { opacity: 0; transform: scale(1.8); } 100% { opacity: 1; transform: scale(1); } }
+
+  button {
+    font: 600 16px/1 "Barlow Condensed", sans-serif;
+    letter-spacing: .06em; text-transform: uppercase;
+    padding: 12px 18px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--felt-line); background: var(--felt-deep); color: var(--text);
+  }
+  button.primary { background: var(--brass); color: var(--ink); border-color: var(--brass); }
+  button:hover { filter: brightness(1.08); }
+  button:disabled { opacity: .45; cursor: default; filter: none; }
+  button:focus-visible { outline: 2px solid var(--card); outline-offset: 2px; }
+  .main { width: 100%; max-width: 380px; font-size: 20px; padding: 16px 10px; }
+
+  /* Who put down a card of the value just turned */
+  .matches { width: 100%; max-width: 460px; display: grid; gap: 8px; justify-items: center; text-align: center; }
+  .matches .q { margin: 0; font-size: 15px; color: var(--muted); }
+  .matches .q strong { color: var(--text); font-weight: 600; }
+  .mchips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  .mchip {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 8px 12px; border-radius: 999px; text-transform: none; letter-spacing: 0;
+    font: 500 15px "Barlow", sans-serif;
+  }
+  .mchip .n { font: 700 14px "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; }
+  .mchip[aria-pressed="true"] { background: var(--brass); color: var(--ink); border-color: var(--brass); }
+  .matches .tip { margin: 0; font-size: 13px; color: var(--muted); }
+
+  /* Side panel */
+  .panel { display: grid; gap: 16px; width: 100%; }
+  .status {
+    background: var(--felt-deep); border: 1px solid var(--felt-line); border-radius: 10px;
+    padding: 12px 14px; min-height: 70px;
+  }
+  .status strong { color: var(--brass); font-weight: 600; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  .buttons button { flex: 1 1 140px; }
+  .logcap { font-family: "Barlow Condensed", sans-serif; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .seats { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .seats li {
+    display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 8px; align-items: center;
+    padding: 6px 10px; border-radius: 6px; background: var(--felt-deep); border: 1px solid transparent;
+    font-variant-numeric: tabular-nums;
+  }
+  .seats li.now { border-color: var(--miss); }
+  .seats li .mark { color: var(--miss); font-size: 13px; }
+  .seats li .nm { overflow-wrap: anywhere; }
+  .seats li .amt { font-family: "Barlow Condensed", sans-serif; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .seats li .amt b { color: var(--text); font-weight: 700; }
+  .log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
+  .log li:first-child { color: var(--text); }
+  .suit.red { color: var(--miss); }
+
+  /* Paper dialogs: player slip, give-out and game over */
+  .slipwrap {
+    position: fixed; inset: 0; z-index: 25;
+    display: grid; justify-items: center; align-items: start;
+    padding: max(16px, 6vh) 16px 16px; overflow-y: auto;
+    overscroll-behavior: contain;
+    background: rgba(8, 20, 14, .82);
+  }
+  #giveWrap, #overWrap { z-index: 35; }
+  .slip {
+    --paper: #f3ecd9; --paper-line: #d9cfb3; --pink: #c9433a;
+    width: 100%; max-width: 460px; margin: 0 auto;
+    background: var(--paper); color: var(--ink);
+    border-radius: 4px; padding: 20px 20px 18px;
+    box-shadow: 0 20px 50px rgba(0,0,0,.5);
+    display: grid; gap: 14px; position: relative;
+    border-top: 6px solid var(--pink);
+  }
+  .slip .sliphome { justify-self: start; margin-bottom: -6px; text-decoration: none; font-family: "Barlow Condensed", sans-serif; font-size: 15px; letter-spacing: .04em; color: #6c6452; }
+  .slip .sliphome:hover { color: var(--ink); }
+  .slip .sliphome:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; border-radius: 2px; }
+  .slip .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 2px dashed var(--paper-line); padding-bottom: 10px; }
+  .slip h2 { font-family: "Rye", Georgia, serif; font-weight: 400; font-size: 28px; margin: 0; color: var(--pink); }
+  .slip .no { font-family: "Barlow Condensed", sans-serif; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: #6c6452; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .slip .hint { margin: 0; font-size: 14px; color: #4f4a3e; }
+  .slipnote {
+    margin: 0; font-size: 14px; color: #4f4a3e;
+    background: #fff8e6; border: 1px dashed var(--paper-line); border-radius: 6px; padding: 8px 10px;
+  }
+  .pcount { display: flex; align-items: center; gap: 10px; }
+  .pcount .lbl { font-family: "Barlow Condensed", sans-serif; font-weight: 600; font-size: 14px; letter-spacing: .12em; text-transform: uppercase; }
+  .stepper { display: inline-flex; align-items: center; border: 1px solid var(--paper-line); border-radius: 8px; overflow: hidden; background: #fff8e6; }
+  .stepper button { background: transparent; color: var(--ink); border: 0; border-radius: 0; padding: 8px 14px; font-size: 18px; text-transform: none; letter-spacing: 0; }
+  .stepper button:disabled { opacity: .3; }
+  .stepper output { min-width: 34px; text-align: center; font: 700 18px/1 "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; }
+  .prows { display: grid; gap: 8px; }
+  .prow {
+    display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px 10px; align-items: center;
+    padding: 10px; border: 1px solid var(--paper-line); border-radius: 6px; background: #fff8e6;
+  }
+  .prow .seat { font: 700 15px "Barlow Condensed", sans-serif; color: #6c6452; text-align: center; font-variant-numeric: tabular-nums; }
+  .prow select, .prow input[type=text] {
+    width: 100%; min-width: 0;
+    font: 500 15px "Barlow", sans-serif; color: var(--ink);
+    background: transparent; border: 0; border-bottom: 1px solid var(--paper-line); padding: 4px 2px;
+  }
+  .prow select:focus, .prow input[type=text]:focus { outline: none; border-bottom-color: var(--pink); }
+  /* The page is dark, so the open list of players would get a dark background
+     with the slip's dark text. Give it the slip's light colors instead. */
+  .prow select { color-scheme: light; }
+  .prow select option { background: #fff8e6; color: var(--ink); }
+  .prow select option:disabled { color: #9a917c; }
+  .newp { grid-column: 2; display: flex; gap: 6px; align-items: center; }
+  .newp input[type=text] { flex: 1; }
+  .newp button { padding: 8px 12px; font-size: 14px; background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .sliperr { margin: 0; min-height: 1.2em; font-size: 14px; color: var(--pink); }
+  .slip .go { width: 100%; background: var(--pink); border-color: var(--pink); color: var(--paper); }
+
+  /* Give-out */
+  .give h3 { margin: 0; font-family: "Barlow Condensed", sans-serif; font-weight: 600; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: #6c6452; }
+  .give .lead { margin: 0; font-size: 16px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 11px; border-radius: 999px; text-transform: none; letter-spacing: 0;
+    font: 500 14px "Barlow", sans-serif;
+    background: #fff8e6; color: var(--ink); border: 1px solid var(--paper-line);
+  }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .chip.all { font-weight: 600; }
+  .sw { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .sw.tex, .seg-fill.tex { background: repeating-linear-gradient(45deg, #6c6452 0 3px, #cfc4a6 3px 6px) !important; }
+  .alloc {
+    display: flex; gap: 2px; height: 34px; padding: 2px;
+    border-radius: 6px; background: #fff8e6; border: 1px solid var(--paper-line);
+  }
+  .seg-fill {
+    min-width: 0; border-radius: 4px; display: grid; place-items: center;
+    color: #fff; font: 700 14px "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 1px rgba(0,0,0,.35);
+    transition: flex-grow .2s ease;
+    overflow: hidden; white-space: nowrap;
+  }
+  .seg-fill.left {
+    background: repeating-linear-gradient(135deg, transparent 0 5px, var(--paper-line) 5px 7px);
+    color: #6c6452; text-shadow: none; font-weight: 600;
+  }
+  .scale { display: flex; justify-content: space-between; font: 500 12px "Barlow Condensed", sans-serif; color: #6c6452; font-variant-numeric: tabular-nums; margin-top: -8px; }
+  .arows { display: grid; gap: 6px; }
+  .arow { display: grid; grid-template-columns: 10px 1fr auto; gap: 10px; align-items: center; padding: 4px 0; border-bottom: 1px dashed var(--paper-line); }
+  .arow .nm { overflow-wrap: anywhere; }
+  .leftnote { margin: 0; font-size: 14px; color: #6c6452; }
+  .leftnote.ok { color: #1f6b3a; font-weight: 600; }
+  .give .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .give .acts button { flex: 1 1 140px; }
+  .give .ghost { background: #fff8e6; color: var(--ink); border-color: var(--paper-line); }
+  .sumlist { display: grid; gap: 10px; }
+  .sumrow { display: grid; grid-template-columns: minmax(70px, 30%) 1fr; gap: 4px 12px; align-items: center; }
+  .sumrow .nm { font-weight: 600; overflow-wrap: anywhere; }
+  .sumbar { display: flex; align-items: center; gap: 8px; }
+  .sumbar i { display: block; height: 18px; border-radius: 0 4px 4px 0; background: var(--pink); min-width: 4px; }
+  .sumbar b { font: 700 18px "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; }
+  .sumrow .from { grid-column: 2; font-size: 13px; color: #6c6452; margin-top: -4px; }
+
+  /* Game over table */
+  .overtable { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .overtable th { font: 600 12px "Barlow Condensed", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #6c6452; text-align: right; padding: 0 0 6px 8px; }
+  .overtable th:first-child, .overtable td:first-child { text-align: left; padding-left: 0; }
+  .overtable td { text-align: right; padding: 7px 0 7px 8px; border-top: 1px dashed var(--paper-line); }
+  .overtable td:first-child { font-weight: 600; overflow-wrap: anywhere; }
+
+  /* Shown when a round could not be saved */
+  .savenote {
+    position: fixed; z-index: 40; left: 50%; transform: translateX(-50%);
+    bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    width: max-content; max-width: calc(100% - 32px);
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 8px 8px 8px 14px; border-radius: 10px;
+    background: var(--felt-deep); border: 1px solid var(--miss); color: var(--text); font-size: 14px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.45);
+  }
+  .savenote span { flex: 1 1 180px; }
+  .savenote button { padding: 7px 12px; font-size: 14px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .felt.miss, .felt.hit, .felt.miss::after, .verdict.slam, .slot.knock { animation: none; }
+    .flip3d { transition-duration: .01s; }
+    button.slot:hover { transform: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <a class="homelink" href="/">← Home</a>
+    <h1>Bussruta</h1>
+    <p>Deal five cards to everyone from your own deck. The dealer lays a pyramid of 15 cards and turns them one at a time, from the bottom row up. Holding a card of the same value? Put it down and give out the row's sips. Whoever holds the most cards when the pyramid is done rides the bus: they pick one card from each row of a new pyramid, and a jack, queen, king or ace means drinking that row's sips and starting over.</p>
+    <div class="rules">
+      <span><span class="tag">1–5</span> sips per card, bottom row to top</span>
+      <span><span class="tag">5</span> cards each, from your own deck</span>
+      <span><span class="tag">J Q K A</span> bad cards on the bus</span>
+      <span><span class="tag">3</span> tries on the bus</span>
+      <span><span class="tag">=</span> tie: the lowest card rides, aces high</span>
+    </div>
+  </header>
+
+  <div class="table">
+    <section class="felt" id="felt" aria-label="The pyramid">
+      <div class="who">
+        <span class="eyebrow" id="roundNo">Game 1</span>
+        <span class="name" id="roundName">—</span>
+      </div>
+      <div class="pyr" id="pyr"></div>
+      <div class="duel" id="duel" hidden></div>
+      <p class="verdict" id="verdict" aria-live="assertive"></p>
+      <div class="matches" id="matches" hidden></div>
+      <button class="primary main" id="mainBtn"></button>
+    </section>
+
+    <aside class="panel">
+      <div class="status" id="status" aria-live="polite"></div>
+      <div class="buttons">
+        <button id="endBtn">End game</button>
+      </div>
+      <div>
+        <div class="logcap">Players</div>
+        <ul class="seats" id="seats"></ul>
+      </div>
+      <div>
+        <div class="logcap">Log</div>
+        <ul class="log" id="log"></ul>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="slipwrap" id="slipWrap" hidden>
+  <form class="slip" id="slip" role="dialog" aria-modal="true" aria-labelledby="slipTitle" novalidate>
+    <a class="sliphome" href="/">← Home</a>
+    <div class="top">
+      <h2 id="slipTitle">Who's playing?</h2>
+      <span class="no" id="slipNo">Game 1</span>
+    </div>
+    <p class="hint">Grab your own deck and deal five cards to each player. The dealer lays the pyramid here.</p>
+    <p class="slipnote" id="slipNote" hidden></p>
+    <div class="pcount">
+      <span class="lbl">Players</span>
+      <div class="stepper">
+        <button type="button" id="pMinus" aria-label="Fewer players">−</button>
+        <output id="pNum">2</output>
+        <button type="button" id="pPlus" aria-label="More players">+</button>
+      </div>
+    </div>
+    <div class="prows" id="pRows"></div>
+    <p class="sliperr" id="slipErr" aria-live="polite"></p>
+    <button type="submit" class="primary go">Lay the pyramid</button>
+  </form>
+</div>
+
+<div class="slipwrap" id="giveWrap" hidden>
+  <div class="slip give" id="give" role="dialog" aria-modal="true" aria-labelledby="giveTitle"></div>
+</div>
+
+<div class="slipwrap" id="overWrap" hidden>
+  <div class="slip give" id="over" role="dialog" aria-modal="true" aria-labelledby="overTitle"></div>
+</div>
+
+<div class="savenote" id="saveNote" role="status" hidden>
+  <span id="saveMsg"></span>
+  <button type="button" id="saveRetry">Retry</button>
+  <button type="button" id="saveClose" aria-label="Dismiss">×</button>
+</div>
+
+<script>
+(function () {
+  const SUITS = ["H", "S", "D", "C"];
+  const SYM = { H: "♥", S: "♠", D: "♦", C: "♣" };
+  const NAME = { H: "Hearts", S: "Spades", D: "Diamonds", C: "Clubs" };
+  const RED = { H: true, D: true };
+  const RANKS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"];
+  const RANK_NAME = { J: "Jack", Q: "Queen", K: "King", A: "Ace" };
+  const value = (c) => RANKS.indexOf(c.r) + 2; // aces are high
+  const isBad = (c) => value(c) >= 11;          // jack, queen, king or ace on the bus
+  const ROWS = 5;      // the pyramid's rows: 5 cards at the bottom, 1 at the top
+  const HAND = 5;      // cards each player is dealt from their own deck
+  const MAX_TRIES = 3; // tries on the bus
+  const MIN_PLAYERS = 2;
+  const MAX_PLAYERS = 10; // five cards each from one deck
+  const NAME_MAX = 24;
+  const GAME = "bussruta";
+  const sipsOf = (row) => row + 1; // row 0 is the bottom row
+  // The order the cards are turned: the bottom row first, left to right.
+  const ORDER = [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < ROWS - r; c++) ORDER.push(r);
+  const SIZE = ORDER.length; // 15
+
+  const $ = (id) => document.getElementById(id);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let S;            // game state
+  let busy = false; // a card is being turned
+  let gen = 0;      // bumps on New game so running animations stop
+  let gameNo = 0;
+  let verdictNo = 0; // each verdict gets a number, so a repeat animates again
+  let flipNow = null; // the card to animate on the next render: "p3", "b7" or "duel"
+  let knockNow = null; // the bus card that just came up bad, shaken once
+
+  // ---------- Server ----------
+  // Players come from the server. If it can't be reached, names are typed in
+  // by hand and the game is not saved.
+  let roster = [];     // [{ id, name }] from /api/players
+  let online = false;  // was the roster loaded?
+  const blankRow = () => ({ id: null, name: "", adding: false, draft: "" });
+  let rows = [blankRow(), blankRow(), blankRow()]; // slip rows, kept between games in this tab
+
+  async function api(method, url, body) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : {},
+        body: body ? JSON.stringify(body) : undefined,
+        signal: ctrl.signal,
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        const err = new Error((data && data.error) || `Server error ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  const byName = (a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+  async function loadRoster() {
+    try {
+      roster = (await api("GET", "/api/players")).sort(byName);
+      online = true;
+      for (const p of rows) if (p.id && !roster.some((r) => r.id === p.id)) p.id = null;
+    } catch (e) {
+      online = false;
+    }
+  }
+  const rosterName = (id) => (roster.find((r) => r.id === id) || {}).name || "";
+  const rowName = (p, i) => (online ? rosterName(p.id) : p.name.trim()) || `Player ${i + 1}`;
+
+  // ---------- Cards ----------
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function freshDeck() {
+    const deck = [];
+    for (const s of SUITS) for (const r of RANKS) deck.push({ r, s });
+    return shuffle(deck);
+  }
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const label = (c) => `<span class="suit ${RED[c.s] ? "red" : ""}">${c.r}${SYM[c.s]}</span>`;
+  const cardName = (c) => `${RANK_NAME[c.r] || c.r} of ${NAME[c.s]}`;
+  const rankWord = (c) => RANK_NAME[c.r] || c.r;
+  // "a 7", "an 8", "an Ace", or "two 7s".
+  const WORDS = ["", "one", "two", "three", "four"];
+  const someOf = (c, n) => n === 1
+    ? `${/^(8|A)/.test(c.r) ? "an" : "a"} ${rankWord(c)}`
+    : `${WORDS[n] || n} ${rankWord(c)}s`;
+  const sipWord = (n) => `${n} ${n === 1 ? "sip" : "sips"}`;
+  const faceHtml = (c) => `<div class="card face ${RED[c.s] ? "red" : ""}" aria-label="${cardName(c)}"><span class="r">${c.r}</span><span class="s">${SYM[c.s]}</span></div>`;
+  function log(html) { S.log.unshift(html); S.log.length = Math.min(S.log.length, 8); }
+  const nameOf = (seat) => S.players[seat].name;
+
+  // ---------- Game ----------
+  function newGame() {
+    gen++;
+    busy = false;
+    S = {
+      gameNo: ++gameNo, players: [], offline: false,
+      rounds: [], round: null, roundNo: 0,
+      phase: "slip", log: [], verdict: null,
+    };
+    $("giveWrap").hidden = true;
+    $("overWrap").hidden = true;
+    render();
+    openSlip();
+  }
+
+  // A round: the pyramid, then the bus ride. Each round is saved as one game.
+  function newRound() {
+    $("giveWrap").hidden = true;
+    const R = {
+      no: ++S.roundNo, offline: S.offline,
+      cards: freshDeck().slice(0, SIZE),
+      turned: 0,          // cards turned so far
+      matching: false,    // the last card turned is waiting for matches
+      match: {},          // seat -> cards put down on the card just turned
+      down: S.players.map(() => 0), // cards each player has put down
+      downAt: Array(SIZE).fill(0),  // cards put down on each pyramid card
+      gives: [], queue: [], give: null,
+      rider: null, tie: null, bus: null, save: null,
+    };
+    S.round = R;
+    S.rounds.push(R);
+    S.phase = "pyramid";
+    S.verdict = { id: ++verdictNo, cls: "even", text: "Deal five cards each" };
+    log(`Round ${R.no}. Deal five cards to everyone.`);
+    render();
+    $("mainBtn").focus();
+  }
+
+  async function turnCard() {
+    const R = S.round;
+    if (S.phase !== "pyramid" || busy || R.turned >= SIZE) return;
+    busy = true;
+    const my = gen;
+    const k = R.turned++;
+    const c = R.cards[k], row = ORDER[k];
+    R.matching = true;
+    R.match = {};
+    flipNow = `p${k}`;
+    S.verdict = { id: ++verdictNo, cls: "good", text: `${label(c)} · ${sipWord(sipsOf(row))}` };
+    log(`Card ${k + 1}: ${label(c)} on row ${row + 1}, worth ${sipWord(sipsOf(row))}.`);
+    render();
+    await sleep(reduce ? 50 : 450);
+    if (my !== gen) return;
+    busy = false;
+    render();
+  }
+
+  // Everyone who put down a card of the value just turned gives out that
+  // row's sips for each card, one player at a time.
+  function commitMatches() {
+    const R = S.round;
+    if (S.phase !== "pyramid" || busy || !R.matching) return;
+    const k = R.turned - 1, c = R.cards[k], row = ORDER[k], sips = sipsOf(row);
+    const put = Object.entries(R.match).map(([seat, n]) => ({ seat: Number(seat), n })).filter((x) => x.n > 0);
+    R.matching = false;
+    R.match = {};
+    if (!put.length) {
+      if (R.turned < SIZE) return turnCard();
+      return afterPyramid();
+    }
+    for (const { seat, n } of put) {
+      R.down[seat] += n;
+      R.downAt[k] += n;
+      const g = { seat, n, card: c, row, total: n * sips, alloc: {}, summary: false, gaveOut: false };
+      R.gives.push(g);
+      R.queue.push(g);
+      log(`${esc(nameOf(seat))} puts down ${someOf(c, n)} and gives out ${g.total}.`);
+    }
+    persist(R);
+    nextGive();
+  }
+
+  function nextGive() {
+    const R = S.round;
+    R.give = R.queue.shift() || null;
+    if (R.give) {
+      S.phase = "give";
+      render();
+      openGive();
+      return;
+    }
+    $("giveWrap").hidden = true;
+    S.phase = "pyramid";
+    if (R.turned >= SIZE) return afterPyramid();
+    render();
+    $("mainBtn").focus();
+  }
+
+  // The player left holding the most cards rides the bus. On a tie, each of
+  // them draws a card and the lowest rides.
+  function afterPyramid() {
+    const R = S.round;
+    const left = S.players.map((_, i) => HAND - R.down[i]);
+    const most = Math.max(...left);
+    const tied = left.map((n, i) => (n === most ? i : -1)).filter((i) => i >= 0);
+    if (tied.length === 1) return setRider(tied[0], `${esc(nameOf(tied[0]))} holds the most cards (${most}).`);
+    R.tie = { seats: tied, draws: [], deck: freshDeck(), rounds: 0 };
+    S.phase = "tie";
+    S.verdict = { id: ++verdictNo, cls: "even", text: "Tie for the most cards!" };
+    log(`${tied.map((i) => esc(nameOf(i))).join(", ")} all hold ${most}. Each draws a card.`);
+    render();
+    $("mainBtn").focus();
+  }
+
+  async function drawTie() {
+    const R = S.round, T = R.tie;
+    if (S.phase !== "tie" || busy) return;
+    busy = true;
+    const my = gen;
+    T.rounds++;
+    if (T.deck.length < T.seats.length) T.deck = freshDeck();
+    T.draws = T.seats.map((seat) => ({ seat, card: T.deck.pop() }));
+    T.low = null;
+    flipNow = "duel";
+    S.verdict = null;
+    render();
+    await sleep(reduce ? 300 : 900);
+    if (my !== gen) return;
+    const lowest = Math.min(...T.draws.map((d) => value(d.card)));
+    const losers = T.draws.filter((d) => value(d.card) === lowest);
+    T.low = lowest;
+    busy = false;
+    log(T.draws.map((d) => `${esc(nameOf(d.seat))} ${label(d.card)}`).join(", ") + ".");
+    if (losers.length === 1) {
+      const d = losers[0];
+      return setRider(d.seat, `${esc(nameOf(d.seat))} drew the lowest card, ${label(d.card)}.`);
+    }
+    T.seats = losers.map((d) => d.seat);
+    S.verdict = { id: ++verdictNo, cls: "even", text: "Same value! Draw again" };
+    log(`${T.seats.map((i) => esc(nameOf(i))).join(" and ")} drew the same value and draw again.`);
+    render();
+    $("mainBtn").focus();
+  }
+
+  function setRider(seat, why) {
+    const R = S.round;
+    R.rider = seat;
+    S.phase = "ready";
+    S.verdict = { id: ++verdictNo, cls: "bad", text: `${esc(nameOf(seat))} rides the bus!` };
+    log(`${why} ${esc(nameOf(seat))} rides the bus.`);
+    persist(R);
+    render();
+    $("mainBtn").focus();
+  }
+
+  function startBus() {
+    const R = S.round;
+    if (S.phase !== "ready" || busy) return;
+    R.bus = { tries: 1, cards: freshDeck().slice(0, SIZE), row: 0, picks: [], failed: false, over: false, made: false, penalties: [] };
+    S.phase = "bus";
+    S.verdict = { id: ++verdictNo, cls: "even", text: `Try 1 of ${MAX_TRIES}` };
+    log(`A new pyramid. ${esc(nameOf(R.rider))} gets on the bus.`);
+    render();
+    const first = $("pyr").querySelector("button.slot:not(:disabled)");
+    if (first) first.focus();
+  }
+
+  // The rider picks a card in the row they are on.
+  async function pick(k) {
+    const R = S.round, B = R.bus;
+    if (S.phase !== "bus" || busy || B.failed || B.over || ORDER[k] !== B.row) return;
+    busy = true;
+    const my = gen;
+    B.picks.push(k);
+    flipNow = `b${k}`;
+    S.verdict = null;
+    render();
+    await sleep(reduce ? 50 : 480);
+    if (my !== gen) return;
+    const c = B.cards[k], row = B.row, sips = sipsOf(row), name = esc(nameOf(R.rider));
+    const felt = $("felt");
+    felt.classList.remove("hit", "miss");
+    void felt.offsetWidth;
+    if (isBad(c)) {
+      knockNow = k;
+      B.penalties.push(sips);
+      persist(R);
+      felt.classList.add("miss");
+      if (B.tries >= MAX_TRIES) {
+        B.over = true;
+        S.phase = "done";
+        S.verdict = { id: ++verdictNo, cls: "bad", text: `${rankWord(c)}! Drink ${sips}. The ride is over` };
+        log(`${label(c)} on row ${row + 1}. ${name} drinks ${sips}, and that was the last try.`);
+      } else {
+        B.failed = true;
+        S.verdict = { id: ++verdictNo, cls: "bad", text: `${rankWord(c)}! Drink ${sips}` };
+        log(`${label(c)} on row ${row + 1}. ${name} drinks ${sips} and starts over.`);
+      }
+    } else {
+      felt.classList.add("hit");
+      B.row++;
+      if (B.row >= ROWS) {
+        B.over = true;
+        B.made = true;
+        S.phase = "done";
+        S.verdict = { id: ++verdictNo, cls: "good", text: "Made it to the top!" };
+        log(`${label(c)} on the top row. ${name} is off the bus.`);
+      } else {
+        S.verdict = { id: ++verdictNo, cls: "good", text: `${label(c)} Safe! Up to row ${B.row + 1}` };
+        log(`${label(c)} on row ${row + 1} is safe.`);
+      }
+    }
+    busy = false;
+    render();
+    knockNow = null;
+    if (S.phase === "done" || B.failed) $("mainBtn").focus();
+    else {
+      const next = $("pyr").querySelector("button.slot:not(:disabled)");
+      if (next) next.focus();
+    }
+  }
+
+  function startOver() {
+    const R = S.round, B = R.bus;
+    if (S.phase !== "bus" || busy || !B.failed) return;
+    B.tries++;
+    B.cards = freshDeck().slice(0, SIZE);
+    B.row = 0;
+    B.picks = [];
+    B.failed = false;
+    S.verdict = { id: ++verdictNo, cls: "even", text: `Try ${B.tries} of ${MAX_TRIES}` };
+    log(`A new pyramid for try ${B.tries}.`);
+    render();
+    const first = $("pyr").querySelector("button.slot:not(:disabled)");
+    if (first) first.focus();
+  }
+
+  function mainAction() {
+    if (busy) return;
+    const R = S.round;
+    if (S.phase === "pyramid") return R.matching ? commitMatches() : turnCard();
+    if (S.phase === "tie") return drawTie();
+    if (S.phase === "ready") return startBus();
+    if (S.phase === "bus") return startOver();
+    if (S.phase === "done") return newRound();
+  }
+
+  function endGame() {
+    if (S.phase === "over") return newGame();
+    if (S.phase === "slip" || S.phase === "give" || busy) return;
+    const R = S.round;
+    const begun = R.turned > 0 || R.gives.length > 0;
+    let msg = "End the game?";
+    if (R.rider === null && R.gives.length) msg = "End the game? Nobody rides the bus this round, so it doesn't count. The sips given out are kept.";
+    else if (R.rider === null && begun) msg = "End the game? This round doesn't count.";
+    else if (S.phase === "ready" || S.phase === "bus") msg = `End the game? ${nameOf(R.rider)} rides the bus, so the round counts, but the ride stops here.`;
+    if (S.phase !== "done" && !confirm(msg)) return;
+    if (!begun) S.rounds.pop(); // a round where nothing happened is not kept
+    S.round = null;
+    S.phase = "over";
+    S.verdict = { id: ++verdictNo, cls: "even", text: "Game over" };
+    log("The game is over.");
+    render();
+    openOver();
+  }
+
+  // ---------- Player slip ----------
+  let slipLoading = false;
+  async function openSlip() {
+    const game = S;
+    $("slipNo").textContent = `Game ${S.gameNo}`;
+    $("slipErr").textContent = "";
+    $("slipNote").hidden = true;
+    $("pRows").innerHTML = `<p class="hint">Loading players…</p>`;
+    $("slipWrap").hidden = false;
+    slipLoading = true;
+    await loadRoster();
+    slipLoading = false;
+    if (S !== game || $("slipWrap").hidden) return;
+    buildRows();
+    const first = document.querySelector("#pRows select, #pRows input[type=text]");
+    if (first) first.focus();
+  }
+  function buildRows() {
+    $("pNum").textContent = rows.length;
+    $("pMinus").disabled = rows.length <= MIN_PLAYERS;
+    $("pPlus").disabled = rows.length >= MAX_PLAYERS;
+    const note = $("slipNote");
+    note.hidden = online;
+    note.textContent = online ? "" : "The server can't be reached, so players can't be loaded. Type names instead. This game won't be saved.";
+    $("pRows").innerHTML = rows.map((p, i) => {
+      const taken = new Set(rows.filter((q, j) => j !== i && q.id).map((q) => q.id));
+      const who = online ? `
+        <select id="pname${i}" aria-label="Player ${i + 1}">
+          <option value="" disabled ${p.id || p.adding ? "" : "selected"}>Choose a player…</option>
+          ${roster.map((r) => `<option value="${r.id}" ${p.id === r.id ? "selected" : ""} ${taken.has(r.id) ? "disabled" : ""}>${esc(r.name)}</option>`).join("")}
+          <option value="new" ${p.adding ? "selected" : ""}>+ New player…</option>
+        </select>
+        ${p.adding ? `<div class="newp">
+          <input type="text" id="pnew${i}" value="${esc(p.draft)}" maxlength="${NAME_MAX}" placeholder="New player's name" aria-label="New player's name" autocomplete="off">
+          <button type="button" data-add="${i}">Add</button>
+        </div>` : ""}`
+        : `<input type="text" id="pname${i}" value="${esc(p.name)}" maxlength="${NAME_MAX}" placeholder="Player ${i + 1}" aria-label="Player ${i + 1} name">`;
+      return `<div class="prow" data-i="${i}"><span class="seat">${i + 1}</span>${who}</div>`;
+    }).join("");
+  }
+  $("pRows").addEventListener("input", (e) => {
+    const row = e.target.closest(".prow");
+    if (!row || e.target.tagName === "SELECT") return;
+    const i = Number(row.dataset.i), p = rows[i];
+    if (e.target.id === `pnew${i}`) p.draft = e.target.value;
+    else p.name = e.target.value;
+    $("slipErr").textContent = "";
+  });
+  $("pRows").addEventListener("change", (e) => {
+    if (e.target.tagName !== "SELECT") return;
+    const i = Number(e.target.closest(".prow").dataset.i), p = rows[i];
+    p.adding = e.target.value === "new";
+    p.id = p.adding ? null : Number(e.target.value) || null;
+    $("slipErr").textContent = "";
+    buildRows();
+    const next = p.adding ? $(`pnew${i}`) : $(`pname${i}`);
+    if (next) next.focus();
+  });
+  $("pRows").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-add]");
+    if (b) addPlayer(Number(b.dataset.add));
+  });
+  $("pRows").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !e.target.id.startsWith("pnew")) return;
+    e.preventDefault(); // don't submit the slip
+    addPlayer(Number(e.target.closest(".prow").dataset.i));
+  });
+  async function addPlayer(i) {
+    const p = rows[i];
+    const name = p.draft.trim();
+    if (!name) { $("slipErr").textContent = "Type a name for the new player."; return; }
+    const btn = $("pRows").querySelector(`[data-add="${i}"]`);
+    if (btn) btn.disabled = true;
+    try {
+      // Returns the existing player if the name is taken, ignoring case.
+      const made = await api("POST", "/api/players", { name });
+      if (!roster.some((r) => r.id === made.id)) roster = [...roster, made].sort(byName);
+      if (rows.some((q, j) => j !== i && q.id === made.id)) {
+        $("slipErr").textContent = `${made.name} is already playing.`;
+        if (btn) btn.disabled = false;
+        return;
+      }
+      Object.assign(p, { id: made.id, adding: false, draft: "" });
+      buildRows();
+      const pick = $(`pname${i}`);
+      if (pick) pick.focus();
+    } catch (err) {
+      $("slipErr").textContent = err.status ? err.message : "Couldn't reach the server. Try again.";
+      if (btn) btn.disabled = false;
+    }
+  }
+  $("pMinus").addEventListener("click", () => {
+    if (rows.length > MIN_PLAYERS && !slipLoading) { rows.pop(); buildRows(); }
+  });
+  $("pPlus").addEventListener("click", () => {
+    if (rows.length < MAX_PLAYERS && !slipLoading) { rows.push(blankRow()); buildRows(); }
+  });
+  $("slip").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (slipLoading) return;
+    if (online) {
+      const none = rows.findIndex((p) => !p.id);
+      if (none >= 0) {
+        $("slipErr").textContent = `Choose a player in row ${none + 1}, or add a new one.`;
+        return;
+      }
+    }
+    S.players = rows.map((p, i) => ({ id: online ? p.id : null, name: rowName(p, i) }));
+    S.offline = !online;
+    $("slipWrap").hidden = true;
+    newRound();
+  });
+
+  // ---------- Saving rounds ----------
+  // A round is saved as soon as someone gives out sips or a rider is known,
+  // and again every time that changes, so closing the page loses at most the
+  // card being played. Until a rider is known the round is "open" and doesn't
+  // count as a game. Requests for one round run one after another and always
+  // send its latest state, so a slow request never overwrites a newer one.
+  const unsaved = new Set();
+  const saveState = (R) => R.save || (R.save = {
+    id: null, chain: Promise.resolve(), sent: null, sentDrinks: "[]",
+  });
+  const givenBy = (R, seat) => R.gives.filter((g) => g.seat === seat).reduce((a, g) => a + g.total, 0);
+  const sessionBody = (R) => JSON.stringify({
+    game: GAME,
+    winner: R.rider === null ? "open" : "safe",
+    bets: S.players.map((p, i) => ({ player_id: p.id, choice: i === R.rider ? "rides" : "safe", amount: givenBy(R, i) })),
+    penalties: R.bus ? R.bus.penalties.map((sips) => ({ player_id: S.players[R.rider].id, sips })) : [],
+  });
+  const drinksBody = (R) => JSON.stringify(R.gives.filter((g) => g.gaveOut).flatMap((g) =>
+    Object.entries(g.alloc)
+      .filter(([, n]) => n > 0)
+      .map(([r, n]) => ({ giver_id: S.players[g.seat].id, receiver_id: S.players[r].id, sips: n }))));
+  function persist(R) {
+    if (!R.gives.length && R.rider === null) return; // nothing to keep yet
+    const s = saveState(R);
+    if (R.offline) { unsaved.add(R); updateSaveNote(); return; }
+    s.chain = s.chain.then(async () => {
+      try {
+        const body = sessionBody(R);
+        if (!s.id) {
+          s.id = (await api("POST", "/api/sessions", JSON.parse(body))).id;
+          s.sent = body;
+        } else if (body !== s.sent) {
+          await api("PUT", `/api/sessions/${s.id}`, JSON.parse(body));
+          s.sent = body;
+        }
+        const drinks = drinksBody(R);
+        if (drinks !== s.sentDrinks) {
+          await api("PUT", `/api/sessions/${s.id}/drinks`, { drinks: JSON.parse(drinks) });
+          s.sentDrinks = drinks;
+        }
+        unsaved.delete(R);
+      } catch (err) {
+        unsaved.add(R);
+      }
+      updateSaveNote();
+    });
+  }
+  function updateSaveNote() {
+    const list = [...unsaved].sort((a, b) => a.no - b.no);
+    if (!list.length) { $("saveNote").hidden = true; return; }
+    const offline = list.every((R) => R.offline);
+    const which = list.length === 1 ? `Round ${list[0].no} was` : `Rounds ${list.map((R) => R.no).join(", ")} were`;
+    $("saveMsg").textContent = offline
+      ? "This game is played without the server, so it isn't saved."
+      : `${which} not saved. The server didn't answer.`;
+    $("saveRetry").hidden = offline;
+    $("saveNote").hidden = false;
+  }
+  $("saveRetry").addEventListener("click", () => {
+    for (const R of unsaved) if (!R.offline) persist(R);
+  });
+  $("saveClose").addEventListener("click", () => { unsaved.clear(); updateSaveNote(); });
+
+  // ---------- Give-out ----------
+  const PAL = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#4a3aa7", "#e34948"];
+  const colorOf = (i) => (i < PAL.length ? PAL[i] : null); // players 9+ get a texture instead
+  const swatch = (i) => `<span class="sw ${colorOf(i) ? "" : "tex"}" style="${colorOf(i) ? "background:" + colorOf(i) : ""}"></span>`;
+
+  function openGive() {
+    $("giveWrap").hidden = false;
+    renderGive();
+    const first = $("give").querySelector(".chip");
+    if (first) first.focus();
+  }
+
+  function evenSplit(alloc, total) {
+    const keys = Object.keys(alloc).map(Number).sort((a, b) => a - b);
+    const k = keys.length;
+    if (!k) return;
+    const base = Math.floor(total / k), rem = total % k;
+    keys.forEach((key, j) => (alloc[key] = base + (j < rem ? 1 : 0)));
+  }
+
+  // What the last button of a give-out leads to.
+  function afterGiveLabel() {
+    const R = S.round;
+    if (R.queue.length) return `Next: ${esc(nameOf(R.queue[0].seat))}`;
+    return R.turned < SIZE ? "Back to the pyramid" : "Who rides the bus?";
+  }
+
+  function renderGive() {
+    const R = S.round, g = R.give, box = $("give");
+    if (g.summary) return renderSummary();
+    const total = g.total, alloc = g.alloc;
+    const others = S.players.map((_, i) => i).filter((i) => i !== g.seat);
+    const sel = Object.keys(alloc).map(Number).sort((a, b) => a - b);
+    const used = sel.reduce((s, i) => s + alloc[i], 0);
+    const left = total - used;
+    const pname = (i) => esc(S.players[i].name);
+
+    const segs = sel.filter((i) => alloc[i] > 0).map((i) => {
+      const pct = (alloc[i] / total) * 100;
+      return `<div class="seg-fill ${colorOf(i) ? "" : "tex"}" style="flex:${alloc[i]} 1 0;${colorOf(i) ? "background:" + colorOf(i) : ""}" title="${pname(i)}: ${alloc[i]}">${pct >= 9 ? alloc[i] : ""}</div>`;
+    }).join("") + (left > 0 ? `<div class="seg-fill left" style="flex:${left} 1 0" title="${left} not given out yet">${(left / total) * 100 >= 14 ? left + " left" : ""}</div>` : "");
+
+    box.innerHTML = `
+      <div class="top">
+        <h2 id="giveTitle">Give out</h2>
+        <span class="no">Round ${R.no} · row ${g.row + 1}</span>
+      </div>
+      <p class="lead"><strong>${pname(g.seat)}</strong> put down ${someOf(g.card, g.n)} and gives out <strong>${total}</strong>.</p>
+      <h3>Who drinks?</h3>
+      <div class="chips">
+        ${others.map((i) => `<button type="button" class="chip" data-r="${i}" aria-pressed="${i in alloc}">${swatch(i)}${pname(i)}</button>`).join("")}
+        ${others.length > 1 ? `<button type="button" class="chip all" data-all="1">Everyone</button>` : ""}
+      </div>
+      ${sel.length ? `
+        <h3>Split</h3>
+        <div class="alloc" role="img" aria-label="${sel.map((i) => `${pname(i)} ${alloc[i]}`).join(", ")}${left ? `, ${left} left` : ""}">${segs}</div>
+        <div class="scale"><span>0</span><span>${total}</span></div>
+        <div class="arows">
+          ${sel.map((i) => `
+            <div class="arow">${swatch(i)}<span class="nm">${pname(i)}</span>
+              <div class="stepper">
+                <button type="button" data-dec="${i}" aria-label="One less for ${pname(i)}" ${alloc[i] <= 0 ? "disabled" : ""}>−</button>
+                <output>${alloc[i]}</output>
+                <button type="button" data-inc="${i}" aria-label="One more for ${pname(i)}" ${left <= 0 ? "disabled" : ""}>+</button>
+              </div>
+            </div>`).join("")}
+        </div>
+        <p class="leftnote ${left === 0 ? "ok" : ""}">${left === 0 ? `All ${total} given out.` : `${left} of ${total} still to give out.`}</p>
+      ` : `<p class="leftnote">Pick one or more players to split ${total} between them.</p>`}
+      <div class="acts">
+        <button type="button" class="ghost" data-act="skip">Skip</button>
+        ${sel.length > 1 ? `<button type="button" class="ghost" data-act="even">Split evenly</button>` : ""}
+        <button type="button" class="primary go" data-act="next" ${left > 0 ? "disabled" : ""}>See totals</button>
+      </div>`;
+  }
+
+  function renderSummary() {
+    const R = S.round, g = R.give;
+    g.gaveOut = true;
+    persist(R);
+    const list = Object.entries(g.alloc)
+      .map(([i, n]) => ({ i: Number(i), n }))
+      .filter((x) => x.n > 0)
+      .sort((a, b) => b.n - a.n);
+    const max = Math.max(1, ...list.map((x) => x.n));
+    $("give").innerHTML = `
+      <div class="top">
+        <h2 id="giveTitle">Drinks</h2>
+        <span class="no">Round ${R.no} · row ${g.row + 1}</span>
+      </div>
+      <div class="sumlist" role="table" aria-label="Drinks per player">
+        ${list.map((x) => `
+          <div class="sumrow" role="row">
+            <span class="nm" role="rowheader">${esc(S.players[x.i].name)}</span>
+            <span class="sumbar" role="cell"><i style="width:calc((100% - 34px) * ${x.n / max})"></i><b>${x.n}</b></span>
+            <span class="from">from ${esc(nameOf(g.seat))}</span>
+          </div>`).join("")}
+      </div>
+      <div class="acts">
+        <button type="button" class="ghost" data-act="back">Back</button>
+        <button type="button" class="primary go" data-act="done">${afterGiveLabel()}</button>
+      </div>`;
+    render();
+    $("give").querySelector("[data-act=done]").focus();
+  }
+
+  $("give").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b || b.disabled) return;
+    const R = S.round, g = R.give, alloc = g.alloc, total = g.total;
+    if (b.dataset.r !== undefined) {
+      const r = Number(b.dataset.r);
+      if (r in alloc) delete alloc[r]; else alloc[r] = 0;
+      evenSplit(alloc, total);
+    } else if (b.dataset.all) {
+      const others = S.players.map((_, i) => i).filter((i) => i !== g.seat);
+      const allOn = others.every((i) => i in alloc);
+      for (const k of Object.keys(alloc)) delete alloc[k];
+      if (!allOn) others.forEach((i) => (alloc[i] = 0));
+      evenSplit(alloc, total);
+    } else if (b.dataset.inc !== undefined) {
+      alloc[b.dataset.inc]++;
+    } else if (b.dataset.dec !== undefined) {
+      alloc[b.dataset.dec]--;
+    } else if (b.dataset.act === "even") {
+      evenSplit(alloc, total);
+    } else if (b.dataset.act === "next") {
+      g.summary = true;
+    } else if (b.dataset.act === "back") {
+      g.summary = false;
+    } else if (b.dataset.act === "skip") {
+      // Nobody drinks. If a give-out was saved before going back, clear it.
+      for (const k of Object.keys(alloc)) delete alloc[k];
+      if (g.gaveOut) { g.gaveOut = false; persist(R); }
+      return nextGive();
+    } else if (b.dataset.act === "done") {
+      return nextGive();
+    }
+    const keep = b.dataset.inc ?? b.dataset.dec;
+    renderGive();
+    if (keep !== undefined) {
+      const again = $("give").querySelector(`[data-${b.dataset.inc !== undefined ? "inc" : "dec"}="${keep}"]`);
+      if (again && !again.disabled) again.focus();
+    }
+  });
+
+  // ---------- Game over ----------
+  // Totals for this game, per seat, counted like the statistics: a round with
+  // a rider is a loss for the rider and a win for everyone else.
+  function tally() {
+    const t = S.players.map(() => ({ rounds: 0, wins: 0, rides: 0, drunk: 0, given: 0 }));
+    for (const R of S.rounds) {
+      if (R.rider !== null) {
+        t.forEach((me, i) => {
+          me.rounds++;
+          if (i === R.rider) me.rides++; else me.wins++;
+        });
+      }
+      for (const g of R.gives) {
+        if (!g.gaveOut) continue;
+        for (const [r, n] of Object.entries(g.alloc)) {
+          t[r].drunk += n;
+          t[g.seat].given += n;
+        }
+      }
+      if (R.bus) t[R.rider].drunk += R.bus.penalties.reduce((a, b) => a + b, 0);
+    }
+    return t;
+  }
+
+  function openOver() {
+    const t = tally();
+    const order = S.players.map((p, i) => ({ p, ...t[i] })).sort((a, b) => b.drunk - a.drunk);
+    const played = S.rounds.filter((R) => R.rider !== null).length;
+    $("over").innerHTML = `
+      <div class="top">
+        <h2 id="overTitle">Game over</h2>
+        <span class="no">Game ${S.gameNo} · ${played} ${played === 1 ? "round" : "rounds"}</span>
+      </div>
+      <table class="overtable">
+        <thead><tr><th>Player</th><th>Rounds</th><th>Wins</th><th>Bus</th><th>Given</th><th>Drunk</th></tr></thead>
+        <tbody>
+          ${order.map((x) => `<tr><td>${esc(x.p.name)}</td><td>${x.rounds}</td><td>${x.wins}</td><td>${x.rides}</td><td>${x.given}</td><td>${x.drunk}</td></tr>`).join("")}
+        </tbody>
+      </table>
+      <div class="acts">
+        <button type="button" class="ghost" data-act="close">View table</button>
+        <button type="button" class="primary go" data-act="new">New game</button>
+      </div>`;
+    $("overWrap").hidden = false;
+    $("over").querySelector("[data-act=new]").focus();
+  }
+  $("over").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.act === "close") { $("overWrap").hidden = true; render(); }
+    if (b.dataset.act === "new") newGame();
+  });
+
+  // ---------- Rendering ----------
+  // One card slot, face up when `up` is set. A button when the rider can pick it.
+  function slotHtml(k, { card, up, cls = "", badge = 0, button = false, enabled = false, prefix }) {
+    const flip = up ? `flipped instant` : "";
+    const inner = `<div class="flip3d ${flip}"><div class="card back"></div>${card ? faceHtml(card) : `<div class="card face"></div>`}</div>${badge ? `<span class="badge" aria-label="${badge} put down">×${badge}</span>` : ""}`;
+    const id = `${prefix}${k}`;
+    if (button) {
+      const what = up && card ? cardName(card) : `Card ${k + 1}, row ${ORDER[k] + 1}, face down`;
+      return `<button type="button" class="slot ${cls}" data-k="${id}" data-pick="${k}" aria-label="${what}" ${enabled ? "" : "disabled"}>${inner}</button>`;
+    }
+    return `<div class="slot ${cls}" data-k="${id}" ${up && card ? `aria-label="${cardName(card)}"` : `aria-label="Face down"`} role="img">${inner}</div>`;
+  }
+
+  function pyramidHtml() {
+    const R = S.round;
+    const bus = R && R.bus && (S.phase === "bus" || S.phase === "done" || S.phase === "over");
+    let html = "";
+    for (let r = ROWS - 1; r >= 0; r--) {
+      const ks = ORDER.map((row, k) => (row === r ? k : -1)).filter((k) => k >= 0);
+      let cls = "";
+      const slots = ks.map((k) => {
+        if (!R) return slotHtml(k, { prefix: "p" });
+        if (bus) {
+          const B = R.bus, picked = B.picks.includes(k), c = B.cards[k];
+          const here = r === B.row && S.phase === "bus" && !B.failed && !B.over;
+          return slotHtml(k, {
+            prefix: "b", card: picked ? c : null, up: picked,
+            cls: picked ? (isBad(c) ? `bad ${knockNow === k ? "knock" : ""}` : "good") : "",
+            button: true, enabled: here && !busy,
+          });
+        }
+        const up = k < R.turned;
+        return slotHtml(k, {
+          prefix: "p", card: up ? R.cards[k] : null, up,
+          cls: !up && k === R.turned && S.phase === "pyramid" && !R.matching ? "next" : "",
+          badge: R.downAt[k],
+        });
+      }).join("");
+      if (R && bus) {
+        const B = R.bus;
+        if (r > B.row && !B.made) cls = "dim";
+        if (r === B.row && S.phase === "bus" && !B.failed) cls = "now";
+      } else if (R && S.phase === "pyramid") {
+        const at = R.matching ? ORDER[R.turned - 1] : ORDER[Math.min(R.turned, SIZE - 1)];
+        if (r === at) cls = "now";
+      }
+      const s = sipsOf(r);
+      html += `<div class="tier ${cls}"><span class="sips" aria-label="${sipWord(s)}">${s}<small>${s === 1 ? "sip" : "sips"}</small></span><div class="row">${slots}</div><span></span></div>`;
+    }
+    return html;
+  }
+
+  function duelHtml() {
+    const T = S.round.tie;
+    return T.seats.map((seat) => {
+      const d = T.draws.find((x) => x.seat === seat);
+      const low = d && T.low !== null && T.low !== undefined && value(d.card) === T.low && !busy;
+      return `<div class="pile ${low ? "low" : ""}">${slotHtml(seat, { prefix: "d", card: d ? d.card : null, up: !!d && flipNow !== "duel" })}<span class="cap">${esc(nameOf(seat))}</span></div>`;
+    }).join("");
+  }
+
+  function mainLabel() {
+    const R = S.round;
+    if (S.phase === "pyramid") {
+      if (!R.matching) return R.turned ? "Turn the next card" : "Turn the first card";
+      if (Object.values(R.match).some((n) => n > 0)) return "Give out";
+      return R.turned < SIZE ? "Nobody · next card" : "Nobody · who rides?";
+    }
+    if (S.phase === "tie") return R.tie.rounds ? "Draw again" : "Draw a card each";
+    if (S.phase === "ready") return "Start the bus ride";
+    if (S.phase === "bus") return R.bus.failed ? `Start over · try ${R.bus.tries + 1} of ${MAX_TRIES}` : "";
+    if (S.phase === "done") return "Next round";
+    return "";
+  }
+
+  function render() {
+    const R = S.round;
+    const ph = S.phase;
+
+    $("roundNo").textContent = R && ph !== "over" ? `Round ${R.no}` : `Game ${S.gameNo}`;
+    $("roundName").textContent =
+      ph === "slip" ? "Who's playing?"
+      : ph === "over" ? "Game over"
+      : ph === "tie" ? "Who rides the bus?"
+      : R && R.rider !== null ? `${nameOf(R.rider)} rides the bus`
+      : "The pyramid";
+
+    const showDuel = ph === "tie" || (ph === "ready" && R.tie);
+    $("duel").hidden = !showDuel;
+    $("pyr").hidden = showDuel;
+    if (showDuel) $("duel").innerHTML = duelHtml();
+    else $("pyr").innerHTML = pyramidHtml();
+    // Turn over the card that was just drawn.
+    if (flipNow) {
+      const els = flipNow === "duel"
+        ? [...$("duel").querySelectorAll(".flip3d")]
+        : [...document.querySelectorAll(`[data-k="${flipNow}"] .flip3d`)];
+      for (const el of els) { el.classList.remove("flipped", "instant"); void el.offsetWidth; el.classList.add("flipped"); }
+      flipNow = null;
+    }
+
+    const v = $("verdict");
+    if (S.verdict) {
+      if (v.dataset.id !== String(S.verdict.id)) {
+        v.className = `verdict ${S.verdict.cls}`;
+        v.innerHTML = S.verdict.text;
+        v.dataset.id = String(S.verdict.id);
+        if (!reduce) { void v.offsetWidth; v.classList.add("slam"); }
+      }
+    } else {
+      v.className = "verdict";
+      v.innerHTML = "";
+      v.dataset.id = "";
+    }
+
+    // Who put down a card of the value just turned
+    const m = $("matches");
+    if (ph === "pyramid" && R.matching && !busy) {
+      const k = R.turned - 1, c = R.cards[k], sips = sipsOf(ORDER[k]);
+      m.innerHTML = `
+        <p class="q"><strong>Who has ${someOf(c, 1)}?</strong> Each one put down gives out ${sipWord(sips)}.</p>
+        <div class="mchips">
+          ${S.players.map((p, i) => {
+            const left = HAND - R.down[i], n = R.match[i] || 0;
+            const can = Math.min(4, left);
+            return `<button type="button" class="mchip" data-m="${i}" aria-pressed="${n > 0}" ${can ? "" : "disabled"} aria-label="${esc(p.name)}: ${n} put down${can ? "" : ", no cards left"}">${esc(p.name)}${n ? `<span class="n">×${n}</span>` : ""}</button>`;
+          }).join("")}
+        </div>
+        <p class="tip">Tap again for each extra card.</p>`;
+      m.hidden = false;
+    } else {
+      m.hidden = true;
+      m.innerHTML = "";
+    }
+
+    const main = $("mainBtn");
+    const text = mainLabel();
+    main.hidden = !text;
+    main.textContent = text;
+    main.disabled = busy;
+
+    const st = $("status");
+    const B = R && R.bus;
+    if (ph === "slip") {
+      st.innerHTML = `<strong>Who's playing?</strong><br>Pick the players, then deal five cards to each of them from your own deck.`;
+    } else if (ph === "over") {
+      st.innerHTML = `<strong>The game is over.</strong><br>Press New game to play again.`;
+    } else if (ph === "pyramid" && R.matching) {
+      st.innerHTML = `<strong>Anyone holding ${someOf(R.cards[R.turned - 1], 1)}?</strong><br>Put it down and tap your name. Each card put down gives out the row's sips.`;
+    } else if (ph === "pyramid") {
+      const k = R.turned, row = ORDER[k];
+      st.innerHTML = k === 0
+        ? `<strong>Deal five cards to everyone</strong> from your own deck, then turn the first card.`
+        : `<strong>Card ${k + 1} of ${SIZE}</strong> is next, on row ${row + 1}. Matching it gives out ${sipWord(sipsOf(row))}.`;
+    } else if (ph === "give") {
+      st.innerHTML = `<strong>${esc(nameOf(R.give.seat))} gives out ${R.give.total}.</strong><br>Split it between the other players.`;
+    } else if (ph === "tie") {
+      st.innerHTML = `<strong>Tie for the most cards.</strong><br>${R.tie.seats.map((i) => esc(nameOf(i))).join(", ")} each draw a card. The lowest rides the bus. Aces are high.`;
+    } else if (ph === "ready") {
+      st.innerHTML = `<strong>${esc(nameOf(R.rider))} rides the bus.</strong><br>Pick one card from each row of a new pyramid, from the bottom up. A J, Q, K or A means drinking that row's sips and starting over. ${MAX_TRIES} tries.`;
+    } else if (ph === "bus" && B.failed) {
+      st.innerHTML = `<strong>${esc(nameOf(R.rider))} drinks ${B.penalties[B.penalties.length - 1]}.</strong><br>${MAX_TRIES - B.tries} ${MAX_TRIES - B.tries === 1 ? "try" : "tries"} left. Start over with a new pyramid.`;
+    } else if (ph === "bus") {
+      st.innerHTML = `<strong>Try ${B.tries} of ${MAX_TRIES}.</strong> ${esc(nameOf(R.rider))} picks a card on row ${B.row + 1}. A J, Q, K or A costs ${sipWord(sipsOf(B.row))}.`;
+    } else if (ph === "done") {
+      const drank = B ? B.penalties.reduce((a, b) => a + b, 0) : 0;
+      st.innerHTML = (B && B.made
+        ? `<strong>${esc(nameOf(R.rider))} made it to the top</strong> on try ${B.tries}`
+        : `<strong>${esc(nameOf(R.rider))} is off the bus</strong> after ${MAX_TRIES} tries`) +
+        `, ${sipWord(drank)} drunk on the way.<br>Collect the cards and deal again for the next round.`;
+    }
+    $("endBtn").textContent = ph === "over" ? "New game" : "End game";
+    $("endBtn").disabled = ph === "slip" || ph === "give" || busy;
+
+    const tl = tally();
+    const counting = R && ph !== "over" && R.rider === null;
+    $("seats").innerHTML = S.players.length
+      ? S.players.map((p, i) => {
+          const rider = R && ph !== "over" && R.rider === i;
+          const parts = [];
+          if (counting) parts.push(`<b>${HAND - R.down[i]}</b> ${HAND - R.down[i] === 1 ? "card" : "cards"}`);
+          parts.push(`drunk ${tl[i].drunk}`);
+          if (tl[i].given) parts.push(`gave ${tl[i].given}`);
+          return `<li class="${rider ? "now" : ""}"><span class="mark" ${rider ? `aria-label="Rides the bus"` : ""}>${rider ? "🚌" : ""}</span><span class="nm">${esc(p.name)}</span><span class="amt">${parts.join(" · ")}</span></li>`;
+        }).join("")
+      : `<li><span></span><span style="color:var(--muted)">No players yet</span><span></span></li>`;
+    $("log").innerHTML = S.log.map((l) => `<li>${l}</li>`).join("");
+  }
+
+  $("mainBtn").addEventListener("click", mainAction);
+  $("endBtn").addEventListener("click", endGame);
+  $("pyr").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-pick]");
+    if (b && !b.disabled) pick(Number(b.dataset.pick));
+  });
+  $("matches").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-m]");
+    const R = S.round;
+    if (!b || b.disabled || !R || !R.matching) return;
+    const i = Number(b.dataset.m);
+    const can = Math.min(4, HAND - R.down[i]);
+    R.match[i] = ((R.match[i] || 0) + 1) % (can + 1);
+    render();
+    const again = $("matches").querySelector(`[data-m="${i}"]`);
+    if (again) again.focus();
+  });
+
+  newGame();
+})();
+</script>
+
+<script src="{{tab_script}}" defer></script>
+</body></html>
