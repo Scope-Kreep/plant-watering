@@ -399,6 +399,9 @@
     position: relative;
     border-top: 6px solid var(--pink);
   }
+  .slip .sliphome { justify-self: start; margin-bottom: -6px; text-decoration: none; font-family: "Barlow Condensed", sans-serif; font-size: 15px; letter-spacing: .04em; color: #6c6452; }
+  .slip .sliphome:hover { color: var(--ink); }
+  .slip .sliphome:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; border-radius: 2px; }
   .slip .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 2px dashed var(--paper-line); padding-bottom: 10px; }
   .slip h2 { font-family: "Rye", Georgia, serif; font-weight: 400; font-size: 28px; margin: 0; color: var(--pink); }
   .slip .no { font-family: "Barlow Condensed", sans-serif; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: #6c6452; font-variant-numeric: tabular-nums; }
@@ -573,6 +576,7 @@
 
 <div class="slipwrap" id="slipWrap" hidden>
   <form class="slip" id="slip" role="dialog" aria-modal="true" aria-labelledby="slipTitle" novalidate>
+    <a class="sliphome" href="/">← Home</a>
     <div class="top">
       <h2 id="slipTitle">Betting slip</h2>
       <span class="no" id="slipNo">Race 1</span>
