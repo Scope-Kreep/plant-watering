@@ -1,0 +1,1221 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Events</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f1519;
+    --surface: #172027;
+    --surface-2: #1f2b34;
+    --line: #2c3b46;
+    --line-strong: #3f5464;
+    --text: #e9eef1;
+    --muted: #a0b2be;
+    --accent: #f2b45c;
+    --accent-ink: #1d1406;
+    --now: #66d4aa;
+    --now-ink: #06251a;
+    --warn: #f1cf8c;
+    --danger: #f39389;
+    --focus: #9fd0ff;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { background: var(--bg); }
+  body {
+    margin: 0; color: var(--text);
+    font: 17px/1.5 "Atkinson Hyperlegible", system-ui, sans-serif;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 12px 72px;
+    -webkit-text-size-adjust: 100%;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  a { color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+  .homelink, .backlink {
+    display: inline-flex; align-items: center; min-height: 44px; text-decoration: none;
+    color: var(--muted); font-size: 16px;
+  }
+  .homelink:hover, .backlink:hover { color: var(--text); }
+  .status { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+  .status.off { color: var(--danger); }
+
+  h1 {
+    font-family: "Fraunces", Georgia, serif; font-weight: 600;
+    font-size: clamp(30px, 7vw, 42px); line-height: 1.1; margin: 6px 0 8px;
+    overflow-wrap: anywhere; text-wrap: balance;
+  }
+  .lede { margin: 0; color: var(--muted); max-width: 60ch; }
+  .sect {
+    margin: 28px 0 10px; font-size: 14px; font-weight: 700; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .loading, .empty { color: var(--muted); margin: 24px 0; }
+  .loaderr { margin: 24px 0; display: grid; gap: 12px; justify-items: start; }
+  .loaderr p { margin: 0; color: var(--danger); }
+
+  button {
+    font: 700 16px/1.2 "Atkinson Hyperlegible", system-ui, sans-serif;
+    min-height: 44px; padding: 10px 16px; border-radius: 10px; cursor: pointer;
+    border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text);
+  }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button.primary:hover { filter: brightness(1.06); }
+  button.danger { color: var(--danger); }
+  button:disabled { opacity: .5; cursor: default; filter: none; }
+  .toolbar { display: flex; gap: 8px; margin: 18px 0 4px; }
+  .toolbar .primary { padding-inline: 22px; }
+
+  /* Event list */
+  .cards { display: grid; gap: 10px; }
+  .evcard {
+    display: grid; gap: 4px; text-decoration: none; color: inherit;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px;
+  }
+  .evcard:hover { border-color: var(--line-strong); }
+  .evname { font-family: "Fraunces", Georgia, serif; font-size: 22px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+  .evdates { color: var(--accent); font-weight: 700; }
+  .evmeta { display: flex; flex-wrap: wrap; gap: 2px 16px; color: var(--muted); font-size: 15px; }
+  .evmeta span { overflow-wrap: anywhere; }
+  .past .evcard { opacity: .62; }
+  .past .evdates { color: var(--muted); }
+  .tag {
+    display: inline-block; align-self: start; justify-self: start;
+    font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    padding: 2px 9px; border-radius: 999px; background: var(--now); color: var(--now-ink);
+  }
+  .tag.next { background: var(--accent); color: var(--accent-ink); }
+
+  /* One event */
+  .evhead { display: grid; gap: 2px; }
+  .evhead p { margin: 0; }
+  .evloc { color: var(--muted); overflow-wrap: anywhere; }
+  .desc { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 10px !important; max-width: 65ch; }
+  .evactions { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 6px; }
+  @media (max-width: 520px) {
+    .evactions button { flex: 1 1 0; }
+    .evactions .primary { flex-basis: 100%; }
+  }
+  .day { margin-top: 26px; }
+  .dayhead {
+    position: sticky; top: env(safe-area-inset-top, 0px); z-index: 1;
+    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px;
+    background: var(--bg); padding: 8px 0 6px; margin-bottom: 10px; border-bottom: 1px solid var(--line);
+  }
+  .dayhead h2 { margin: 0; font-family: "Fraunces", Georgia, serif; font-weight: 500; font-size: 21px; line-height: 1.25; }
+  .daysub { font-size: 14px; color: var(--muted); white-space: nowrap; }
+  .daysub.today { color: var(--now); font-weight: 700; }
+  .emptyday { margin: 0 0 4px; color: var(--muted); }
+  .items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .item {
+    display: grid; grid-template-columns: 60px minmax(0, 1fr) 44px; gap: 0 10px;
+    background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--line-strong);
+    border-radius: 12px; padding: 10px 2px 10px 12px; cursor: pointer;
+  }
+  .item:hover { border-color: var(--line-strong); }
+  .item.now { border-color: var(--now); border-left-color: var(--now); background: #15282a; }
+  .item.next { border-left-color: var(--accent); }
+  .item.done { opacity: .55; }
+  .when { font-size: 16px; font-variant-numeric: tabular-nums; font-weight: 700; line-height: 1.35; padding-top: 2px; }
+  .when .t2 { display: block; font-weight: 400; color: var(--muted); white-space: nowrap; }
+  .when .plus { display: block; font-size: 13px; font-weight: 700; color: var(--accent); }
+  .ibody { min-width: 0; }
+  .ibody .tag { margin-bottom: 4px; }
+  .ititle { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+  .iloc { margin: 2px 0 0; color: var(--muted); overflow-wrap: anywhere; }
+  .inotes { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; }
+  .hint { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+  .hint.warn { color: var(--warn); }
+  .more {
+    width: 44px; height: 44px; padding: 0; align-self: start;
+    background: transparent; border: 0; color: var(--muted); font-size: 22px; line-height: 1;
+  }
+  .more:hover { color: var(--text); }
+  .addday {
+    width: 100%; margin-top: 8px; text-align: left; font-weight: 400;
+    background: transparent; border: 1px dashed var(--line-strong); color: var(--muted);
+  }
+  .addday:hover { color: var(--text); }
+
+  /* Dialogs: a sheet at the top on phones (stays clear of the keyboard), centred on wider screens */
+  dialog.sheet {
+    width: calc(100% - 16px); max-width: 560px; max-height: calc(100% - 24px);
+    margin: max(12px, env(safe-area-inset-top, 0px)) auto auto;
+    padding: 0; border: 1px solid var(--line-strong); border-radius: 16px;
+    background: var(--surface); color: var(--text);
+    overflow: auto; overscroll-behavior: contain;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .55);
+  }
+  @media (min-width: 640px) and (min-height: 560px) { dialog.sheet { margin: auto; } }
+  dialog.sheet::backdrop { background: rgba(3, 7, 10, .74); }
+  .inner { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 18px 16px 16px; }
+  .inner h2 { margin: 0; font-family: "Fraunces", Georgia, serif; font-weight: 600; font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; }
+  .inner h2:focus { outline: none; }
+  .field { display: grid; gap: 6px; }
+  .field > span { font-weight: 700; font-size: 15px; }
+  .field small { color: var(--muted); font-weight: 400; }
+  .row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+  input, textarea {
+    width: 100%; min-height: 48px; margin: 0; padding: 10px 12px;
+    font: 17px/1.4 "Atkinson Hyperlegible", system-ui, sans-serif; color: var(--text);
+    background: var(--bg); border: 1px solid var(--line-strong); border-radius: 10px;
+  }
+  input:focus, textarea:focus { border-color: var(--focus); outline: none; box-shadow: 0 0 0 2px rgba(159, 208, 255, .35); }
+  textarea { resize: vertical; min-height: 100px; }
+  input::-webkit-date-and-time-value { text-align: left; }
+  @supports (-webkit-touch-callout: none) { input[type="date"], input[type="datetime-local"] { -webkit-appearance: none; display: block; } }
+  .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; cursor: pointer; justify-self: start; }
+  .check input { width: 22px; height: 22px; min-height: 0; padding: 0; accent-color: var(--accent); }
+  .msg { margin: 0; color: var(--danger); overflow-wrap: anywhere; }
+  .msg:empty { display: none; }
+  .msg.warn, .note {
+    margin: 0; color: var(--warn); overflow-wrap: anywhere;
+    background: rgba(242, 180, 92, .1); border: 1px solid rgba(242, 180, 92, .4); border-radius: 10px; padding: 10px 12px;
+  }
+  .formbtns {
+    position: sticky; bottom: 0; display: flex; gap: 10px; justify-content: flex-end;
+    margin: 0 -16px -16px; padding: 12px 16px 16px; background: var(--surface); border-top: 1px solid var(--line);
+  }
+  .formbtns button { min-width: 110px; }
+  @media (max-width: 520px) { .formbtns button { flex: 1 1 0; min-width: 0; } }
+  .shwhen { margin: 4px 0 0; color: var(--muted); overflow-wrap: anywhere; }
+  .shbtns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .delay { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .delay h3 { margin: 0; font-size: 17px; }
+  .delay .hint { margin: 0; }
+  .chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .chips button { padding-inline: 4px; font-variant-numeric: tabular-nums; }
+  .custom { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: end; }
+  .custom .field > span { font-weight: 400; font-size: 14px; color: var(--muted); }
+
+  .toast {
+    position: fixed; left: 50%; transform: translateX(-50%); z-index: 50;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: max-content; max-width: calc(100% - 32px);
+    background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: 12px;
+    padding: 12px 16px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); overflow-wrap: anywhere;
+  }
+  .toast.err { border-color: var(--danger); color: var(--danger); }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <nav class="top">
+    <a class="homelink" href="/">← Home</a>
+    <span class="status" id="status" role="status"></span>
+  </nav>
+  <main id="main"><p class="loading">Loading…</p></main>
+</div>
+
+<dialog class="sheet" id="eventDlg" aria-labelledby="evHeading">
+  <form class="inner" id="eventForm" novalidate>
+    <h2 id="evHeading" tabindex="-1">New event</h2>
+    <p class="note" id="evNote" hidden></p>
+    <label class="field"><span>Name</span><input id="evName" autocomplete="off" enterkeyhint="next"></label>
+    <div class="row2">
+      <label class="field"><span>First day</span><input type="date" id="evStart"></label>
+      <label class="field"><span>Last day</span><input type="date" id="evEnd"></label>
+    </div>
+    <label class="field"><span>Location <small>(optional)</small></span><input id="evLoc" autocomplete="off" enterkeyhint="next"></label>
+    <label class="field"><span>Description <small>(optional)</small></span><textarea id="evDesc" rows="4"></textarea></label>
+    <p class="msg" id="evMsg" role="alert"></p>
+    <div class="formbtns">
+      <button type="button" data-cancel>Cancel</button>
+      <button type="submit" class="primary" id="evSave">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="sheet" id="itemDlg" aria-labelledby="itHeading">
+  <form class="inner" id="itemForm" novalidate>
+    <h2 id="itHeading" tabindex="-1">Add to schedule</h2>
+    <p class="note" id="itNote" hidden></p>
+    <label class="field"><span>What</span><input id="itTitle" autocomplete="off" enterkeyhint="next"></label>
+    <label class="field"><span>Starts</span><input type="datetime-local" id="itStart" step="60"></label>
+    <label class="field" id="itEndWrap"><span>Ends</span><input type="datetime-local" id="itEnd" step="60"></label>
+    <label class="check"><input type="checkbox" id="itNoEnd"> No end time</label>
+    <label class="field"><span>Where <small>(optional)</small></span><input id="itLoc" autocomplete="off" enterkeyhint="next"></label>
+    <label class="field"><span>Notes <small>(optional)</small></span><textarea id="itNotes" rows="3"></textarea></label>
+    <p class="msg" id="itMsg" role="alert"></p>
+    <div class="formbtns">
+      <button type="button" data-cancel>Cancel</button>
+      <button type="submit" class="primary" id="itSave">Add</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="sheet" id="sheetDlg" aria-labelledby="shTitle">
+  <div class="inner">
+    <div>
+      <h2 id="shTitle" tabindex="-1"></h2>
+      <p class="shwhen" id="shWhen"></p>
+    </div>
+    <div class="shbtns">
+      <button type="button" id="shEdit">Edit</button>
+      <button type="button" id="shCopy">Duplicate</button>
+      <button type="button" id="shDel" class="danger">Delete</button>
+    </div>
+    <section class="delay" aria-labelledby="shDelayH">
+      <h3 id="shDelayH">Delay from here <small class="hint">(minutes)</small></h3>
+      <p class="hint" id="shDelayInfo"></p>
+      <div class="chips">
+        <button type="button" data-min="15" aria-label="15 minutes later">+15</button>
+        <button type="button" data-min="30" aria-label="30 minutes later">+30</button>
+        <button type="button" data-min="60" aria-label="60 minutes later">+60</button>
+        <button type="button" data-min="-15" aria-label="15 minutes earlier">−15</button>
+      </div>
+      <div class="custom">
+        <label class="field"><span>Other (minutes)</span><input id="shMin" inputmode="numeric" autocomplete="off" placeholder="e.g. 45"></label>
+        <button type="button" id="shLater">Later</button>
+        <button type="button" id="shEarlier">Earlier</button>
+      </div>
+    </section>
+    <p class="msg" id="shMsg" role="alert"></p>
+    <div class="formbtns"><button type="button" id="shClose">Close</button></div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function () {
+  "use strict";
+  const POLL_MS = 15000;
+  const MAX = { name: 80, title: 120, location: 120, text: 2000, spanDays: 366, shift: 10080 };
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- Wall-clock dates ----------
+  // Dates are "YYYY-MM-DD" and times "YYYY-MM-DDTHH:MM" with no time zone. They never go
+  // through Date.parse, which reads them as UTC or local depending on their shape.
+  // Arithmetic runs on whole day numbers via UTC, so there are no DST jumps.
+  const pad = (n) => String(n).padStart(2, "0");
+  function dayNum(date) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || "");
+    if (!m) return NaN;
+    const y = +m[1], mo = +m[2], d = +m[3];
+    const t = new Date(0);
+    t.setUTCFullYear(y, mo - 1, d); // not Date.UTC: that maps years 0–99 to 1900–1999
+    if (t.getUTCFullYear() !== y || t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d) return NaN;
+    return Math.round(t.getTime() / 864e5);
+  }
+  function dateOf(n) {
+    const t = new Date(n * 864e5);
+    return `${String(t.getUTCFullYear()).padStart(4, "0")}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
+  }
+  const addDays = (date, n) => dateOf(dayNum(date) + n);
+  function dtMin(dt) {
+    const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/.exec(dt || "");
+    if (!m || +m[2] > 23 || +m[3] > 59) return NaN;
+    return dayNum(m[1]) * 1440 + +m[2] * 60 + +m[3];
+  }
+  function dtOf(n) {
+    const d = Math.floor(n / 1440), r = n - d * 1440;
+    return `${dateOf(d)}T${pad(Math.floor(r / 60))}:${pad(r % 60)}`;
+  }
+  const addMinutes = (dt, n) => dtOf(dtMin(dt) + n);
+  // datetime-local may report seconds ("…T14:00:00"); the API wants minutes.
+  function readDT(v) {
+    const m = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.exec(v || "");
+    return m ? m[0] : (v || "").trim();
+  }
+  function localStamp(d) {
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  const nowLocal = () => localStamp(new Date());
+  const weekday = (date) => (((dayNum(date) + 4) % 7) + 7) % 7; // 1970-01-01 was a Thursday
+  const WD = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const MO = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const parts = (date) => ({ y: +date.slice(0, 4), m: +date.slice(5, 7), d: +date.slice(8, 10), w: weekday(date) });
+  const wd3 = (p) => WD[p.w].slice(0, 3);
+  const mo3 = (p) => MO[p.m - 1].slice(0, 3);
+  function fmtDay(date, withYear) {
+    if (isNaN(dayNum(date))) return date;
+    const p = parts(date);
+    return `${WD[p.w]} ${p.d} ${MO[p.m - 1]}${withYear ? " " + p.y : ""}`;
+  }
+  function fmtShort(date, withYear = true) {
+    if (isNaN(dayNum(date))) return date;
+    const p = parts(date);
+    return `${wd3(p)} ${p.d} ${mo3(p)}${withYear ? " " + p.y : ""}`;
+  }
+  function fmtRange(a, b) {
+    if (isNaN(dayNum(a)) || isNaN(dayNum(b))) return `${a} – ${b}`;
+    if (a === b) return fmtShort(a);
+    const p = parts(a), q = parts(b);
+    if (p.y !== q.y) return `${fmtShort(a)} – ${fmtShort(b)}`;
+    if (p.m !== q.m) return `${wd3(p)} ${p.d} ${mo3(p)} – ${wd3(q)} ${q.d} ${mo3(q)} ${q.y}`;
+    return `${wd3(p)} ${p.d} – ${wd3(q)} ${q.d} ${mo3(q)} ${q.y}`;
+  }
+  // { start: "22:00", end: "02:00", plus: 1 } – plus is how many days later it ends.
+  function timeParts(it) {
+    const start = it.starts_at.slice(11, 16);
+    if (!it.ends_at) return { start, end: "", plus: 0 };
+    const plus = dayNum(it.ends_at.slice(0, 10)) - dayNum(it.starts_at.slice(0, 10));
+    return { start, end: it.ends_at.slice(11, 16), plus: plus > 0 ? plus : 0 };
+  }
+  function fmtTimes(it) {
+    const t = timeParts(it);
+    return t.end ? `${t.start}–${t.end}${t.plus ? " +" + t.plus : ""}` : t.start;
+  }
+  const fmtWhen = (dt) => `${fmtShort(dt.slice(0, 10), false)} ${dt.slice(11, 16)}`;
+  function fmtDur(min) {
+    if (min < 60) return `${min} min`;
+    const r = min % 60;
+    return `${Math.floor(min / 60)} h${r ? ` ${r} min` : ""}`;
+  }
+  // The new end when the start moves from oldStart to newStart, keeping the duration.
+  function keepDuration(oldStart, oldEnd, newStart) {
+    const dur = dtMin(oldEnd) - dtMin(oldStart);
+    if (!(dur > 0) || isNaN(dtMin(newStart))) return null;
+    return addMinutes(newStart, dur);
+  }
+  // The server's order: by start, then items without an end first, then by end, then by id.
+  const cmp = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
+  const byStart = (a, b) =>
+    cmp(a.starts_at, b.starts_at) || cmp(a.ends_at !== null, b.ends_at !== null) || cmp(a.ends_at || "", b.ends_at || "") || a.id - b.id;
+  // Items without an end are points in time. Intervals are half-open: 14:00–15:00 and 15:00 don't overlap.
+  function overlaps(a, b) {
+    const ae = a.ends_at, be = b.ends_at;
+    if (!ae && !be) return a.starts_at === b.starts_at;
+    if (!ae) return b.starts_at <= a.starts_at && a.starts_at < be;
+    if (!be) return a.starts_at <= b.starts_at && b.starts_at < ae;
+    return a.starts_at < be && b.starts_at < ae;
+  }
+  // "now" | "next" | "done" | "" per item id. items must be sorted by start.
+  function itemStatus(items, now) {
+    const st = new Map();
+    let next = null;
+    items.forEach((it, i) => {
+      let end = it.ends_at;
+      if (!end) {
+        // No end time: it counts as current until the next item starts, at the latest midnight.
+        end = addDays(it.starts_at.slice(0, 10), 1) + "T00:00";
+        for (let j = i + 1; j < items.length; j++) {
+          if (items[j].starts_at > it.starts_at) { if (items[j].starts_at < end) end = items[j].starts_at; break; }
+        }
+      }
+      if (end <= now) st.set(it.id, "done");
+      else if (it.starts_at <= now) st.set(it.id, "now");
+      else { st.set(it.id, ""); if (next === null || it.starts_at < next) next = it.starts_at; }
+    });
+    if (next) for (const it of items) if (it.starts_at === next) st.set(it.id, "next");
+    return st;
+  }
+  // ---------- end of date helpers ----------
+
+  const len = (s) => [...s].length; // code points, like the server's char count
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const q = (s) => `“${s}”`;
+
+  const state = {
+    view: "loading",  // "list" | "event" | "notfound"
+    eventId: null,
+    events: null,     // list view: [Event] with item_count
+    event: null,      // event view
+    items: [],
+    loadError: "",    // shown only when there is no data yet
+    online: true, offlineText: "", updatedAt: "",
+    seq: 0,           // every fetch and local change takes a number...
+    applied: 0,       // ...and data older than the newest applied one is dropped
+    inflight: 0,
+    rendered: "",     // key of what is on screen, so polls only re-render on change
+    form: null,       // the open event/item form
+    sheetItemId: null,
+    sheetBusy: false,
+    busy: false,      // deleting the event
+    hash: location.hash,
+  };
+
+  // Builds DOM without innerHTML. Strings become text nodes.
+  function h(tag, props, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v == null || v === false) continue;
+      if (k === "class") el.className = v;
+      else if (k === "text") el.textContent = v;
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : String(v));
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false && kid !== "") el.append(kid);
+    return el;
+  }
+
+  // ---------- Server ----------
+  async function api(method, url, body) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      let res;
+      try {
+        res = await fetch(url, {
+          method, cache: "no-store", signal: ctrl.signal,
+          headers: body ? { "Content-Type": "application/json" } : {},
+          body: body ? JSON.stringify(body) : undefined,
+        });
+      } catch (e) {
+        throw netError(ctrl.signal.aborted);
+      }
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        const err = new Error((data && data.error) || `The server answered with an error (${res.status}). Try again.`);
+        err.status = res.status;
+        err.data = data;
+        throw err;
+      }
+      if (data === null) throw netError(ctrl.signal.aborted);
+      return data;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  function netError(timedOut) {
+    const err = new Error(timedOut
+      ? "The server took too long to answer. Check your connection and try again."
+      : "Couldn't reach the server. Check your connection and try again.");
+    err.network = true;
+    return err;
+  }
+
+  const sameRoute = (view, id) => state.view === view && state.eventId === id;
+  function accept(seq) {
+    if (seq <= state.applied) return false;
+    state.applied = seq;
+    return true;
+  }
+  function setOnline(ok, err) {
+    state.online = ok;
+    if (ok) state.updatedAt = localStamp(new Date()).slice(11);
+    else state.offlineText = err && err.network ? "Offline — retrying" : "Server problem — retrying";
+    renderStatus();
+  }
+
+  // Loads the data for the current view. Never throws.
+  async function refresh(force) {
+    const view = state.view, id = state.eventId;
+    if (view !== "list" && view !== "event") return;
+    if (state.inflight && !force) return;
+    const seq = ++state.seq;
+    state.inflight++;
+    try {
+      const data = await api("GET", view === "list" ? "/api/events" : `/api/events/${id}`);
+      setOnline(true);
+      if (!sameRoute(view, id) || !accept(seq)) return;
+      state.loadError = "";
+      if (view === "list") state.events = data.slice().sort((a, b) => (a.starts_on < b.starts_on ? -1 : a.starts_on > b.starts_on ? 1 : a.id - b.id));
+      else { state.event = data.event; state.items = data.items.slice().sort(byStart); }
+      afterData();
+    } catch (e) {
+      if (e.status === 404 && view === "event") {
+        setOnline(true);
+        if (sameRoute(view, id) && accept(seq)) { state.view = "notfound"; state.event = null; state.items = []; afterData(); }
+      } else {
+        setOnline(false, e);
+        if (sameRoute(view, id)) state.loadError = e.message;
+      }
+    } finally {
+      state.inflight--;
+      try { render(); } catch (e) { console.error(e); } // keep the promise from rejecting on odd data
+    }
+  }
+
+  // A local change from a server answer. It wins over any fetch started before it.
+  function mutate(fn) {
+    state.applied = ++state.seq;
+    fn();
+    afterData();
+  }
+  function applyEvent(ev) {
+    if (state.view === "event" && state.eventId === ev.id) mutate(() => { state.event = ev; });
+  }
+  function applyItem(it) {
+    if (state.view !== "event" || state.eventId !== it.event_id) return;
+    mutate(() => { state.items = state.items.filter((x) => x.id !== it.id).concat([it]).sort(byStart); });
+  }
+  function removeItemLocal(eventId, id) {
+    if (state.view === "event" && state.eventId === eventId) mutate(() => { state.items = state.items.filter((x) => x.id !== id); });
+  }
+  function afterData() {
+    checkOpenForm();
+    refreshSheet();
+    render();
+  }
+
+  // ---------- Routing ----------
+  function parseHash() {
+    const raw = location.hash.replace(/^#\/?/, "");
+    if (raw === "") return { view: "list" };
+    if (/^[1-9]\d{0,14}$/.test(raw)) return { view: "event", id: Number(raw) };
+    return { view: "notfound", id: null };
+  }
+  function onHashChange() {
+    const f = state.form;
+    if (f && (f.busy || (isDirty(f) && !confirm("Leave this page? What you typed in the open form will be lost.")))) {
+      history.pushState(null, "", location.pathname + location.search + state.hash);
+      return;
+    }
+    closeForm(true);
+    closeSheet();
+    state.hash = location.hash;
+    applyRoute();
+    window.scrollTo(0, 0);
+  }
+  function applyRoute() {
+    const r = parseHash();
+    if (r.view === "event" && state.eventId === r.id && state.event) {
+      state.view = "event";
+    } else {
+      state.view = r.view;
+      state.eventId = r.view === "list" ? null : r.id;
+      state.event = null;
+      state.items = [];
+    }
+    state.loadError = "";
+    render();
+    refresh(true);
+  }
+
+  // ---------- Rendering ----------
+  function renderStatus() {
+    const el = $("status");
+    el.className = state.online ? "status" : "status off";
+    el.textContent = state.online ? (state.updatedAt ? `Updated ${state.updatedAt}` : "") : state.offlineText;
+  }
+
+  function render() {
+    renderStatus();
+    const now = nowLocal();
+    const data = state.view === "list" ? state.events : state.view === "event" ? [state.event, state.items] : null;
+    const key = JSON.stringify([state.view, state.eventId, data, data ? "" : state.loadError, now]);
+    if (key === state.rendered) return;
+    state.rendered = key;
+    const view = state.view === "list" ? renderList(now) : state.view === "event" ? renderEvent(now) : renderNotFound();
+    $("main").replaceChildren(view);
+    document.title = state.view === "event" && state.event ? `${state.event.name} · Events` : "Events";
+  }
+
+  function loadingBlock() {
+    if (!state.loadError) return h("p", { class: "loading", text: "Loading…" });
+    return h("div", { class: "loaderr" },
+      h("p", { text: `${state.loadError} Retrying every 15 seconds.` }),
+      h("button", { type: "button", onclick: () => refresh(true) }, "Retry now"));
+  }
+
+  function renderList(now) {
+    const today = now.slice(0, 10);
+    const frag = document.createDocumentFragment();
+    frag.append(h("h1", { text: "Events" }),
+      h("p", { class: "lede", text: "Plan trips and get-togethers together. Everyone sees the same schedule, and anyone can change it." }),
+      h("div", { class: "toolbar" }, h("button", { type: "button", class: "primary", onclick: () => openEventForm(null) }, "New event")));
+    if (!state.events) { frag.append(loadingBlock()); return frag; }
+    if (!state.events.length) { frag.append(h("p", { class: "empty", text: "No events yet. Create one to start planning." })); return frag; }
+    const upcoming = state.events.filter((e) => e.ends_on >= today);
+    const past = state.events.filter((e) => e.ends_on < today).reverse();
+    if (upcoming.length) frag.append(h("section", null, h("h2", { class: "sect", text: "Upcoming" }), h("div", { class: "cards" }, upcoming.map((e) => eventCard(e, today)))));
+    if (past.length) frag.append(h("section", { class: "past" }, h("h2", { class: "sect", text: "Past" }), h("div", { class: "cards" }, past.map((e) => eventCard(e, today)))));
+    return frag;
+  }
+
+  function eventCard(ev, today) {
+    const n = Number(ev.item_count) || 0;
+    const ongoing = ev.starts_on <= today && today <= ev.ends_on;
+    return h("a", { class: "evcard", href: `#/${Number(ev.id)}` },
+      ongoing && h("span", { class: "tag", text: "Happening now" }),
+      h("span", { class: "evname", text: ev.name }),
+      h("span", { class: "evdates", text: fmtRange(ev.starts_on, ev.ends_on) }),
+      h("span", { class: "evmeta" },
+        ev.location && h("span", { text: ev.location }),
+        h("span", { text: n ? plural(n, "item") : "Nothing planned yet" })));
+  }
+
+  function renderNotFound() {
+    return h("div", null,
+      h("h1", { text: "Event not found" }),
+      h("p", { class: "lede", text: "It may have been deleted, or the link is wrong." }),
+      h("p", null, h("a", { class: "backlink", href: "#/" }, "← All events")));
+  }
+
+  function renderEvent(now) {
+    const ev = state.event;
+    const frag = document.createDocumentFragment();
+    frag.append(h("a", { class: "backlink", href: "#/" }, "← All events"));
+    if (!ev) { frag.append(loadingBlock()); return frag; }
+    frag.append(
+      h("header", { class: "evhead" },
+        h("h1", { text: ev.name }),
+        h("p", { class: "evdates", text: fmtRange(ev.starts_on, ev.ends_on) }),
+        ev.location && h("p", { class: "evloc", text: ev.location }),
+        ev.description && h("p", { class: "desc", text: ev.description })),
+      h("div", { class: "evactions" },
+        h("button", { type: "button", class: "primary", onclick: () => openItemForm("new", null, defaultStart(null)) }, "Add to schedule"),
+        h("button", { type: "button", onclick: () => openEventForm(state.event) }, "Edit event"),
+        h("button", { type: "button", class: "danger", onclick: deleteEvent }, "Delete event")),
+      renderSchedule(ev, now));
+    return frag;
+  }
+
+  function renderSchedule(ev, now) {
+    const items = state.items;
+    const status = itemStatus(items, now);
+    const over = new Map();
+    for (let i = 0; i < items.length; i++) {
+      for (let j = i + 1; j < items.length; j++) {
+        if (!overlaps(items[i], items[j])) continue;
+        (over.get(items[i].id) || over.set(items[i].id, []).get(items[i].id)).push(items[j].title);
+        (over.get(items[j].id) || over.set(items[j].id, []).get(items[j].id)).push(items[i].title);
+      }
+    }
+    const byDay = new Map();
+    for (const it of items) {
+      const d = it.starts_at.slice(0, 10);
+      if (!byDay.has(d)) byDay.set(d, []);
+      byDay.get(d).push(it);
+    }
+    const days = new Set(byDay.keys());
+    const first = dayNum(ev.starts_on), last = dayNum(ev.ends_on);
+    for (let n = first; n <= last && n - first <= MAX.spanDays; n++) days.add(dateOf(n));
+    const today = now.slice(0, 10), year = ev.starts_on.slice(0, 4);
+    const wrap = h("div", { class: "schedule" });
+    for (const d of [...days].sort()) {
+      const its = byDay.get(d) || [];
+      const n = dayNum(d), inside = n >= first && n <= last;
+      const sub = [d === today && "Today", inside && `Day ${n - first + 1}`].filter(Boolean).join(" · ");
+      wrap.append(h("section", { class: "day" },
+        h("div", { class: "dayhead" },
+          h("h2", { text: fmtDay(d, d.slice(0, 4) !== year) }),
+          sub && h("span", { class: "daysub" + (d === today ? " today" : ""), text: sub })),
+        its.length
+          ? h("ol", { class: "items" }, its.map((it) => itemEl(it, status.get(it.id), over.get(it.id) || [], inside)))
+          : h("p", { class: "emptyday", text: "Nothing planned yet" }),
+        h("button", { type: "button", class: "addday", onclick: () => openItemForm("new", null, defaultStart(d)) }, `+ Add to ${WD[weekday(d)]}`)));
+    }
+    return wrap;
+  }
+
+  function itemEl(it, st, overlapping, inside) {
+    const t = timeParts(it);
+    let ov = "";
+    if (overlapping.length) {
+      const shown = overlapping.slice(0, 2).map(q).join(", ");
+      ov = `Overlaps with ${shown}${overlapping.length > 2 ? ` and ${overlapping.length - 2} more` : ""}`;
+    }
+    const li = h("li", { class: "item" + (st ? " " + st : "") },
+      h("div", { class: "when" },
+        h("span", { class: "t1", text: t.start }),
+        t.end && h("span", { class: "t2" }, `–${t.end}`,
+          t.plus > 0 && h("span", { class: "plus", title: t.plus === 1 ? "Ends the next day" : `Ends ${t.plus} days later`, text: `+${t.plus}` }))),
+      h("div", { class: "ibody" },
+        st === "now" && h("span", { class: "tag", text: "Now" }),
+        st === "next" && h("span", { class: "tag next", text: "Next" }),
+        h("h3", { class: "ititle", text: it.title }),
+        it.location && h("p", { class: "iloc", text: it.location }),
+        it.notes && h("p", { class: "inotes", text: it.notes }),
+        !inside && h("p", { class: "hint", text: "Outside the event dates" }),
+        ov && h("p", { class: "hint warn", text: ov })),
+      h("button", { type: "button", class: "more", "aria-label": `Options for ${it.title}`, onclick: () => openSheet(it.id) }, "⋯"));
+    li.addEventListener("click", (e) => {
+      if (e.target.closest("button, a")) return;
+      if (String(window.getSelection() || "")) return; // selecting text, not tapping
+      openSheet(it.id);
+    });
+    return li;
+  }
+
+  // Where a new item starts: after the last thing on that day (or overall), else 12:00.
+  // A day's button always starts on that day, even when its last item runs past midnight.
+  function defaultStart(day) {
+    const its = day ? state.items.filter((i) => i.starts_at.slice(0, 10) === day) : state.items;
+    if (!its.length) return `${day || state.event.starts_on}T12:00`;
+    const after = its.map((i) => i.ends_at || i.starts_at).sort().pop();
+    if (!day || after.slice(0, 10) === day) return after;
+    return its.map((i) => i.starts_at).sort().pop();
+  }
+
+  // ---------- Forms ----------
+  const FORMS = {
+    event: { dlg: "eventDlg", form: "eventForm", heading: "evHeading", save: "evSave", msg: "evMsg", note: "evNote",
+      fields: ["evName", "evStart", "evEnd", "evLoc", "evDesc"] },
+    item: { dlg: "itemDlg", form: "itemForm", heading: "itHeading", save: "itSave", msg: "itMsg", note: "itNote",
+      fields: ["itTitle", "itStart", "itEnd", "itNoEnd", "itLoc", "itNotes"] },
+  };
+  function snapshot(kind) {
+    return JSON.stringify(FORMS[kind].fields.map((id) => { const el = $(id); return el.type === "checkbox" ? el.checked : el.value; }));
+  }
+  const isDirty = (f) => snapshot(f.kind) !== f.initial;
+
+  function setMsg(kind, text, warn) {
+    const el = $(FORMS[kind].msg);
+    el.textContent = text;
+    el.className = warn ? "msg warn" : "msg";
+  }
+  function setNote(kind, text) {
+    const el = $(FORMS[kind].note);
+    el.textContent = text;
+    el.hidden = !text;
+  }
+  function setBusy(f, on) {
+    f.busy = on;
+    const F = FORMS[f.kind];
+    $(F.save).disabled = on || !!f.eventGone;
+    $(F.save).textContent = on ? "Saving…" : f.saveLabel;
+    $(F.form).querySelector("[data-cancel]").disabled = on;
+  }
+  function setLabels(f) {
+    $(FORMS[f.kind].heading).textContent = f.heading;
+    $(FORMS[f.kind].save).textContent = f.saveLabel;
+  }
+  function formError(kind, [fieldId, text]) {
+    setMsg(kind, text);
+    $(fieldId).focus();
+  }
+
+  // Fields must already hold their values: the snapshot taken here is what "changed" compares to.
+  function showForm(kind, props, focusId) {
+    if (state.form) return;
+    closeSheet();
+    const f = Object.assign({ kind, busy: false, eventGone: false }, props);
+    f.initial = snapshot(kind);
+    state.form = f;
+    setMsg(kind, "");
+    setNote(kind, "");
+    setLabels(f);
+    setBusy(f, false);
+    $(FORMS[kind].dlg).showModal();
+    $(focusId || FORMS[kind].heading).focus();
+  }
+
+  // Returns false when the user chose to keep editing.
+  function closeForm(force) {
+    const f = state.form;
+    if (!f) return true;
+    if (!force && (f.busy || (isDirty(f) && !confirm("Discard your changes?")))) return false;
+    state.form = null; // first, so the dialog's close handler knows this was us
+    const dlg = $(FORMS[f.kind].dlg);
+    if (dlg.open) dlg.close();
+    return true;
+  }
+
+  function openEventForm(ev) {
+    if (state.form) return;
+    const today = nowLocal().slice(0, 10);
+    $("evName").value = ev ? ev.name : "";
+    $("evStart").value = ev ? ev.starts_on : today;
+    $("evEnd").value = ev ? ev.ends_on : today;
+    $("evLoc").value = ev ? ev.location || "" : "";
+    $("evDesc").value = ev ? ev.description || "" : "";
+    showForm("event", ev
+      ? { mode: "edit", id: ev.id, version: ev.version, heading: "Edit event", saveLabel: "Save changes" }
+      : { mode: "create", id: null, version: null, heading: "New event", saveLabel: "Create event" },
+      ev ? null : "evName");
+  }
+
+  // how: "new" (src null, start given), "edit" or "copy" (src is an item).
+  function openItemForm(how, src, start) {
+    if (state.form || !state.event) return;
+    const s = src ? src.starts_at : start;
+    $("itTitle").value = src ? src.title : "";
+    $("itStart").value = s;
+    $("itNoEnd").checked = !!src && !src.ends_at;
+    $("itEnd").value = (src && src.ends_at) || addMinutes(s, 60);
+    $("itLoc").value = src ? src.location || "" : "";
+    $("itNotes").value = src ? src.notes || "" : "";
+    syncEnd();
+    const labels = { new: ["Add to schedule", "Add"], edit: ["Edit item", "Save changes"], copy: ["Duplicate item", "Add copy"] }[how];
+    showForm("item", {
+      mode: how === "edit" ? "edit" : "create",
+      id: how === "edit" ? src.id : null,
+      version: how === "edit" ? src.version : null,
+      eventId: state.eventId, lastStart: s,
+      heading: labels[0], saveLabel: labels[1],
+    }, how === "edit" ? null : "itTitle");
+  }
+
+  function syncEnd() { $("itEndWrap").hidden = $("itNoEnd").checked; }
+
+  function onStartInput() {
+    const f = state.form;
+    if (!f || f.kind !== "item") return;
+    const ns = readDT($("itStart").value);
+    if (isNaN(dtMin(ns))) return; // half-typed
+    const ne = keepDuration(f.lastStart, readDT($("itEnd").value), ns);
+    f.lastStart = ns;
+    if (ne) $("itEnd").value = ne;
+  }
+
+  function onNoEndChange() {
+    syncEnd();
+    if ($("itNoEnd").checked) return;
+    const s = readDT($("itStart").value), e = readDT($("itEnd").value);
+    if (!isNaN(dtMin(s)) && (isNaN(dtMin(e)) || e <= s)) $("itEnd").value = addMinutes(s, 60);
+  }
+
+  function checkEvent(v) {
+    if (!v.name) return ["evName", "Give the event a name."];
+    if (len(v.name) > MAX.name) return ["evName", `The name is too long (${len(v.name)} characters, at most ${MAX.name}).`];
+    if (isNaN(dayNum(v.starts_on))) return ["evStart", "Pick the first day."];
+    if (isNaN(dayNum(v.ends_on))) return ["evEnd", "Pick the last day."];
+    if (v.ends_on < v.starts_on) return ["evEnd", "The last day can't be before the first day."];
+    if (dayNum(v.ends_on) - dayNum(v.starts_on) > MAX.spanDays) return ["evEnd", `An event can last at most ${MAX.spanDays} days.`];
+    if (len(v.location) > MAX.location) return ["evLoc", `The location is too long (${len(v.location)} characters, at most ${MAX.location}).`];
+    if (len(v.description) > MAX.text) return ["evDesc", `The description is too long (${len(v.description)} characters, at most ${MAX.text}).`];
+    return null;
+  }
+
+  function checkItem(v) {
+    if (!v.title) return ["itTitle", "Say what it is."];
+    if (len(v.title) > MAX.title) return ["itTitle", `The title is too long (${len(v.title)} characters, at most ${MAX.title}).`];
+    if (isNaN(dtMin(v.starts_at))) return ["itStart", "Pick a start date and time."];
+    if (v.ends_at !== null) {
+      if (isNaN(dtMin(v.ends_at))) return ["itEnd", "Pick an end date and time, or tick “No end time”."];
+      if (v.ends_at <= v.starts_at) return ["itEnd", "The end must be after the start."];
+    }
+    if (len(v.location) > MAX.location) return ["itLoc", `The place is too long (${len(v.location)} characters, at most ${MAX.location}).`];
+    if (len(v.notes) > MAX.text) return ["itNotes", `The notes are too long (${len(v.notes)} characters, at most ${MAX.text}).`];
+    return null;
+  }
+
+  const briefEvent = (ev) => `${q(ev.name)}, ${fmtRange(ev.starts_on, ev.ends_on)}${ev.location ? `, ${ev.location}` : ""}`;
+  const briefItem = (it) => `${q(it.title)} on ${fmtShort(it.starts_at.slice(0, 10), false)} at ${fmtTimes(it)}${it.location ? `, ${it.location}` : ""}`;
+  const conflictText = (brief) => `Someone else changed this while you were editing: ${brief}. Save again to overwrite with yours, or cancel to keep theirs.`;
+
+  async function saveEvent() {
+    const f = state.form;
+    if (!f || f.kind !== "event" || f.busy) return;
+    const v = {
+      name: $("evName").value.trim(), starts_on: $("evStart").value, ends_on: $("evEnd").value,
+      location: $("evLoc").value.trim(), description: $("evDesc").value.trim(),
+    };
+    const bad = checkEvent(v);
+    if (bad) return formError("event", bad);
+    setMsg("event", "");
+    setBusy(f, true);
+    try {
+      if (f.mode === "edit") {
+        const ev = await api("PUT", `/api/events/${f.id}`, Object.assign({ version: f.version }, v));
+        closeForm(true);
+        applyEvent(ev);
+        refresh(true);
+      } else {
+        const ev = await api("POST", "/api/events", v);
+        closeForm(true);
+        location.hash = `#/${Number(ev.id)}`;
+      }
+    } catch (e) {
+      if (state.form !== f) return;
+      const cur = e.data && e.data.current;
+      if (e.status === 409 && cur) {
+        f.version = cur.version;
+        applyEvent(cur);
+        setMsg("event", conflictText(briefEvent(cur)), true);
+      } else if (e.status === 404 && f.mode === "edit") {
+        Object.assign(f, { mode: "create", id: null, version: null, heading: "Re-create event", saveLabel: "Re-create event" });
+        setLabels(f);
+        setNote("event", "");
+        setMsg("event", "This event was deleted by someone else, with its schedule. Save to create it again with these details (the schedule is gone), or cancel.", true);
+        refresh(true);
+      } else {
+        setMsg("event", e.message);
+      }
+    } finally {
+      if (state.form === f) setBusy(f, false);
+    }
+  }
+
+  async function saveItem() {
+    const f = state.form;
+    if (!f || f.kind !== "item" || f.busy) return;
+    const v = {
+      title: $("itTitle").value.trim(),
+      starts_at: readDT($("itStart").value),
+      ends_at: $("itNoEnd").checked ? null : readDT($("itEnd").value),
+      location: $("itLoc").value.trim(),
+      notes: $("itNotes").value.trim(),
+    };
+    const bad = checkItem(v);
+    if (bad) return formError("item", bad);
+    setMsg("item", "");
+    setBusy(f, true);
+    try {
+      const base = `/api/events/${f.eventId}/items`;
+      const it = f.mode === "edit"
+        ? await api("PUT", `${base}/${f.id}`, Object.assign({ version: f.version }, v))
+        : await api("POST", base, v);
+      closeForm(true);
+      applyItem(it);
+      refresh(true);
+    } catch (e) {
+      if (state.form !== f) return;
+      const cur = e.data && e.data.current;
+      if (e.status === 409 && cur) {
+        f.version = cur.version;
+        applyItem(cur);
+        setMsg("item", conflictText(briefItem(cur)), true);
+      } else if (e.status === 404) {
+        // Either the item or the whole event is gone; ask the server which.
+        const exists = await eventExists(f.eventId);
+        if (state.form !== f) return;
+        refresh(true);
+        if (exists === false) {
+          f.eventGone = true;
+          setMsg("item", "This whole event was deleted by someone else, so this can't be saved. Copy your text if you need it, then cancel.");
+        } else if (f.mode === "edit") {
+          removeItemLocal(f.eventId, f.id);
+          Object.assign(f, { mode: "create", id: null, version: null, heading: "Re-create item", saveLabel: "Re-create item" });
+          setLabels(f);
+          setNote("item", "");
+          setMsg("item", "This item was deleted by someone else. Save to add it back with your text, or cancel.", true);
+        } else {
+          setMsg("item", e.message);
+        }
+      } else {
+        setMsg("item", e.message);
+      }
+    } finally {
+      if (state.form === f) setBusy(f, false);
+    }
+  }
+
+  // true, false (404) or null (couldn't tell).
+  async function eventExists(id) {
+    try { await api("GET", `/api/events/${id}`); return true; } catch (e) { return e.status === 404 ? false : null; }
+  }
+
+  // A heads-up inside an open edit form when a poll shows someone else changed the same thing.
+  function checkOpenForm() {
+    const f = state.form;
+    if (!f || f.mode !== "edit") return;
+    const evId = f.kind === "event" ? f.id : f.eventId;
+    if (state.eventId !== evId) return;
+    let text = "";
+    if (state.view === "notfound") {
+      text = f.kind === "event"
+        ? "Heads-up: someone else just deleted this event. Saving will offer to create it again."
+        : "Heads-up: someone else just deleted this whole event.";
+    } else if (f.kind === "event") {
+      if (state.event && state.event.version !== f.version) text = `Heads-up: someone else just changed this event (now ${briefEvent(state.event)}). If you save, you'll be asked before overwriting.`;
+    } else {
+      const cur = state.items.find((i) => i.id === f.id);
+      if (!cur) text = "Heads-up: someone else just deleted this item. Saving will offer to add it back.";
+      else if (cur.version !== f.version) text = `Heads-up: someone else just changed this item (now ${briefItem(cur)}). If you save, you'll be asked before overwriting.`;
+    }
+    setNote(f.kind, text);
+  }
+
+  // ---------- Item actions sheet ----------
+  const sheetItem = () => state.items.find((i) => i.id === state.sheetItemId) || null;
+  const movingCount = (it) => state.items.filter((x) => x.starts_at >= it.starts_at).length;
+
+  function openSheet(id) {
+    if (state.form) return;
+    state.sheetItemId = id;
+    const it = sheetItem();
+    if (!it) { state.sheetItemId = null; return; }
+    $("shMin").value = "";
+    $("shMsg").textContent = "";
+    setSheetBusy(false);
+    fillSheet(it);
+    $("sheetDlg").showModal();
+    $("shTitle").focus();
+  }
+  function fillSheet(it) {
+    $("shTitle").textContent = it.title;
+    $("shWhen").textContent = `${fmtShort(it.starts_at.slice(0, 10))}, ${fmtTimes(it)}${it.location ? ` · ${it.location}` : ""}`;
+    const later = movingCount(it) - 1;
+    $("shDelayInfo").textContent = later > 0
+      ? `Moves this item and the ${plural(later, "item")} starting at or after it.`
+      : "Moves this item (nothing starts after it).";
+  }
+  function refreshSheet() {
+    if (state.sheetItemId === null) return;
+    const it = sheetItem();
+    if (it) { fillSheet(it); return; }
+    closeSheet();
+    if (state.view === "event") notify("That item was just deleted by someone else.");
+  }
+  function closeSheet() {
+    state.sheetItemId = null;
+    if ($("sheetDlg").open) $("sheetDlg").close();
+  }
+  function setSheetBusy(on) {
+    state.sheetBusy = on;
+    for (const b of $("sheetDlg").querySelectorAll("button, input")) b.disabled = on;
+  }
+
+  function sheetEdit(how) {
+    const it = sheetItem();
+    if (!it || state.sheetBusy) return;
+    closeSheet();
+    openItemForm(how, it);
+  }
+
+  async function sheetDelete() {
+    const it = sheetItem();
+    if (!it || state.sheetBusy) return;
+    if (!confirm(`Delete ${q(it.title)} (${fmtWhen(it.starts_at)})?`)) return;
+    const evId = state.eventId;
+    setSheetBusy(true);
+    try {
+      await api("DELETE", `/api/events/${evId}/items/${it.id}`);
+    } catch (e) {
+      if (e.status !== 404) { setSheetBusy(false); $("shMsg").textContent = e.message; return; }
+    }
+    setSheetBusy(false);
+    closeSheet(); // before removing, so refreshSheet doesn't report it as someone else's delete
+    removeItemLocal(evId, it.id);
+    refresh(true);
+  }
+
+  async function sheetShift(minutes) {
+    if (state.sheetBusy || state.sheetItemId === null) return;
+    $("shMsg").textContent = "";
+    if (!Number.isInteger(minutes) || minutes === 0 || Math.abs(minutes) > MAX.shift) {
+      $("shMsg").textContent = `Enter a whole number of minutes, from 1 to ${MAX.shift} (one week).`;
+      return;
+    }
+    setSheetBusy(true);
+    await refresh(true); // count the items that will move on fresh data
+    setSheetBusy(false);
+    const it = sheetItem();
+    if (!it) return; // refreshSheet has closed the sheet and said why
+    const n = movingCount(it);
+    const dir = minutes > 0 ? "later" : "earlier";
+    if (!confirm(`Move ${plural(n, "item")} ${fmtDur(Math.abs(minutes))} ${dir}?\n\nThat's ${q(it.title)} and everything that starts at or after ${fmtWhen(it.starts_at)}.`)) return;
+    const evId = state.eventId;
+    // The exact items the confirm counted. If the server's set differs (someone changed
+    // the schedule, or this shift already went through and is being sent again), it
+    // moves nothing and answers 409 with the current schedule.
+    const items = state.items.filter((x) => x.starts_at >= it.starts_at).map((x) => ({ id: x.id, version: x.version }));
+    const show = (data) => {
+      if (sameRoute("event", evId)) mutate(() => { state.event = data.event; state.items = data.items.slice().sort(byStart); });
+    };
+    setSheetBusy(true);
+    try {
+      const data = await api("POST", `/api/events/${evId}/shift`, { from: it.starts_at, minutes, items });
+      setSheetBusy(false);
+      closeSheet();
+      show(data);
+      notify(`Moved ${plural(n, "item")} ${fmtDur(Math.abs(minutes))} ${dir}.`);
+    } catch (e) {
+      setSheetBusy(false);
+      $("shMsg").textContent = e.message;
+      const cur = e.data && e.data.current;
+      if (e.status === 409 && cur && cur.items) show(cur);
+      else if (e.status === 404) refresh(true);
+    }
+  }
+
+  // A typed minus always means earlier, whichever button (or Enter) sends it.
+  function customShift(sign) {
+    const typed = $("shMin").value.trim();
+    const raw = typed.replace(/^[+−-]/, "");
+    if (!/^\d+$/.test(raw)) { $("shMsg").textContent = "Type the number of minutes first."; $("shMin").focus(); return; }
+    sheetShift((/^[−-]/.test(typed) ? -1 : sign) * Number(raw));
+  }
+
+  // ---------- Event actions ----------
+  async function deleteEvent() {
+    const ev = state.event;
+    if (!ev || state.busy || state.form) return;
+    const n = state.items.length;
+    const what = n ? ` and its ${plural(n, "item")}` : "";
+    if (!confirm(`Delete ${q(ev.name)}${what}? This can't be undone.`)) return;
+    state.busy = true;
+    try {
+      await api("DELETE", `/api/events/${ev.id}`);
+    } catch (e) {
+      if (e.status !== 404) { notify(e.message, true); return; }
+    } finally {
+      state.busy = false;
+    }
+    if (state.events) state.events = state.events.filter((x) => x.id !== ev.id);
+    if (sameRoute("event", ev.id)) location.hash = "#/";
+    notify(`Deleted ${q(ev.name)}.`);
+  }
+
+  let toastTimer = 0;
+  function notify(text, isError) {
+    const t = $("toast");
+    t.textContent = text;
+    t.className = isError ? "toast err" : "toast";
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, isError ? 8000 : 4000);
+  }
+
+  // ---------- Wiring ----------
+  for (const kind of ["event", "item"]) {
+    const F = FORMS[kind], dlg = $(F.dlg), form = $(F.form);
+    dlg.addEventListener("cancel", (e) => {
+      // When the browser won't let Esc be cancelled, the close handler below asks instead.
+      if (!e.cancelable) return;
+      e.preventDefault();
+      closeForm(false);
+    });
+    dlg.addEventListener("close", () => {
+      // The event is async: if the form was opened again since, this one is stale.
+      if (dlg.open) return;
+      const f = state.form;
+      if (!f || f.kind !== kind) return; // closed by closeForm
+      // The browser closed it by itself (a repeated Esc, the Android back gesture).
+      if (f.busy || (isDirty(f) && !confirm("Discard your changes?"))) dlg.showModal();
+      else state.form = null;
+    });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (kind === "event") saveEvent(); else saveItem();
+    });
+    // Enter in a one-line field moves to the next field rather than saving half a form
+    // (phone keyboards show "Go"). Ctrl/Cmd+Enter saves from anywhere.
+    const fieldEls = F.fields.map($);
+    form.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || e.isComposing) return;
+      if (e.ctrlKey || e.metaKey) { e.preventDefault(); form.requestSubmit(); return; }
+      if (e.target.tagName !== "INPUT") return;
+      e.preventDefault();
+      const shown = fieldEls.filter((el) => el.offsetParent !== null);
+      const next = shown[shown.indexOf(e.target) + 1];
+      if (next) next.focus();
+    });
+    form.querySelector("[data-cancel]").addEventListener("click", () => closeForm(false));
+  }
+  $("evStart").addEventListener("change", () => {
+    const s = $("evStart").value, e = $("evEnd").value;
+    if (!isNaN(dayNum(s)) && (isNaN(dayNum(e)) || e < s)) $("evEnd").value = s;
+  });
+  $("itStart").addEventListener("input", onStartInput);
+  $("itStart").addEventListener("change", onStartInput);
+  $("itNoEnd").addEventListener("change", onNoEndChange);
+
+  $("sheetDlg").addEventListener("cancel", (e) => { if (state.sheetBusy) e.preventDefault(); });
+  $("sheetDlg").addEventListener("close", () => { if (!$("sheetDlg").open) state.sheetItemId = null; });
+  $("shClose").addEventListener("click", closeSheet);
+  $("shEdit").addEventListener("click", () => sheetEdit("edit"));
+  $("shCopy").addEventListener("click", () => sheetEdit("copy"));
+  $("shDel").addEventListener("click", sheetDelete);
+  for (const b of $("sheetDlg").querySelectorAll("[data-min]")) b.addEventListener("click", () => sheetShift(Number(b.dataset.min)));
+  $("shLater").addEventListener("click", () => customShift(1));
+  $("shEarlier").addEventListener("click", () => customShift(-1));
+  $("shMin").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); customShift(1); } });
+
+  window.addEventListener("hashchange", onHashChange);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+  window.addEventListener("pageshow", (e) => { if (e.persisted) refresh(); });
+  window.addEventListener("beforeunload", (e) => {
+    const f = state.form;
+    if (f && (f.busy || isDirty(f))) { e.preventDefault(); e.returnValue = ""; }
+  });
+  setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS);
+
+  applyRoute();
+})();
+</script>
+</body>
+</html>

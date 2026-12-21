@@ -1,5 +1,6 @@
 ﻿mod api;
 mod dashboard;
+mod events;
 mod games;
 pub mod plant;
 mod players;
@@ -13,7 +14,7 @@ use topcoat::{
     router::{RouterBuilder, RouterBuilderDiscoverExt, Slot, href, layout, module_router, page},
     runtime::RuntimeLayer,
     tailwind,
-    view::{View, attributes, component, view},
+    view::{View, attributes, class, component, view},
 };
 
 use crate::components::button::{ButtonSize, ButtonVariant, button_variants};
@@ -90,6 +91,19 @@ async fn home(cx: &Cx) -> Result<impl View> {
             </a>
 
             <nav class="grid grid-cols-2 gap-3">
+                <a
+                    href=(href!(events::events))
+                    class=(class!(
+                        button_variants(ButtonVariant::Secondary, ButtonSize::Lg),
+                        "col-span-2"
+                    ))
+                >
+                    icon(
+                        data: iconify_icon!("lucide:calendar-days"),
+                        attrs: attributes! { class="inline-block size-4" }
+                    )
+                    "Events"
+                </a>
                 <a
                     href=(href!(games::page))
                     class=(button_variants(ButtonVariant::Secondary, ButtonSize::Lg))

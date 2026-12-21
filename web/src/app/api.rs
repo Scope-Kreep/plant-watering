@@ -1,3 +1,5 @@
+mod events;
+
 use serde::Deserialize;
 use serde_json::{Value, json};
 use topcoat::{
