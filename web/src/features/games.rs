@@ -389,6 +389,19 @@ pub async fn create_player(
     Ok(Ok(Created::New(player)))
 }
 
+/// A player who is not a real person, there to take sips off the real ones.
+/// The game pages know them by this name and give them worse odds.
+pub const FAKE_PLAYER: &str = "Chanh";
+
+/// Makes sure the fake player can be picked. Run at startup, so they come back
+/// after being deleted or renamed.
+pub async fn ensure_fake_player(db: &mut Db) -> Result<()> {
+    if let Err(r) = create_player(db, FAKE_PLAYER).await? {
+        eprintln!("could not add {FAKE_PLAYER}: {}", r.message());
+    }
+    Ok(())
+}
+
 pub async fn rename_player(
     db: &mut Db,
     id: u64,

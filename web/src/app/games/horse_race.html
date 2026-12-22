@@ -633,6 +633,11 @@
   const MAX_PLAYERS = 12;
   const NAME_MAX = 24;
   const GAME = "horse-race";
+
+  // Chanh is not a real person. They are in the game to take sips off the real
+  // players, so the cards go against them this often on top of plain bad luck.
+  const isFake = (name) => name.trim().toLowerCase() === "chanh";
+  const FAKE_BAD_LUCK = 0.2;
   const CHOICE = { H: "hearts", S: "spades", D: "diamonds", C: "clubs" };
 
   // Players come from the server. If it can't be reached, names are typed in
@@ -1233,13 +1238,21 @@
   }
 
   // ---------- Game flow ----------
-  function takeCard() {
+  // The suit only Chanh backs. A suit a real player also backs is left alone,
+  // so nobody else loses because of them.
+  function fakeSuit() {
+    const b = S.bets.find((x) => isFake(x.name));
+    return b && !S.bets.some((x) => x !== b && x.suit === b.suit) ? b.suit : null;
+  }
+  // With `want`, a card that fits it comes up if the deck has one.
+  function takeCard(want) {
     if (!S.draw.length) {
       S.draw = shuffle(S.discard);
       S.discard = [];
       log("Deck ran out. The turned cards are reshuffled.");
     }
-    const c = S.draw.pop();
+    const i = want ? S.draw.findIndex(want) : -1;
+    const c = i < 0 ? S.draw.pop() : S.draw.splice(i, 1)[0];
     S.discard.push(c);
     return c;
   }
@@ -1260,7 +1273,15 @@
     const my = gen;
     S.justFlipped = -1;
     render();
-    const c = takeCard();
+    // Bad luck for Chanh: another suit moves, or their ace is sent back from
+    // the finish.
+    const jinxed = fakeSuit();
+    let want = null;
+    if (jinxed && Math.random() < FAKE_BAD_LUCK) {
+      if (S.phase !== "check") want = (x) => x.s !== jinxed;
+      else if (S.leader === jinxed) want = (x) => x.s === jinxed;
+    }
+    const c = takeCard(want);
 
     if (S.phase === "check") {
       const lead = S.leader, race = S;

@@ -8,7 +8,7 @@ mod serial;
 
 #[tokio::main]
 async fn main() -> eyre::Result<()> {
-    let db = db::connect().await?;
+    let mut db = db::connect().await?;
     db::migrate(&db).await?;
 
     let mut args = std::env::args().skip(1).peekable();
@@ -18,6 +18,10 @@ async fn main() -> eyre::Result<()> {
             std::process::exit(1);
         }
         return Ok(());
+    }
+
+    if let Err(error) = features::games::ensure_fake_player(&mut db).await {
+        eprintln!("could not add the fake player: {error:?}");
     }
 
     let events = PlantEvents::default();

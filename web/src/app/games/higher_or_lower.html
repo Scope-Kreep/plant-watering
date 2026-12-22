@@ -425,6 +425,11 @@
   const NAME_MAX = 24;
   const GAME = "higher-or-lower";
 
+  // Chanh is not a real person. They are in the game to take sips off the real
+  // players, so the cards go against them this often on top of plain bad luck.
+  const isFake = (name) => name.trim().toLowerCase() === "chanh";
+  const FAKE_BAD_LUCK = 0.35;
+
   // The most a pot or a miss can be: 20 sips per player in the game, so no
   // one player gets more than the table can share.
   const LIMIT_PER_PLAYER = 20;
@@ -502,14 +507,16 @@
     for (const s of SUITS) for (const r of RANKS) deck.push({ r, s });
     return shuffle(deck);
   }
-  function takeCard() {
+  // With `want`, a card that fits it comes up if the deck has one.
+  function takeCard(want) {
     if (!S.draw.length) {
       // Everything but the card on the table goes back in.
       S.draw = shuffle(S.discard.filter((c) => c !== S.base));
       S.discard = S.base ? [S.base] : [];
       log("The deck ran out and was reshuffled.");
     }
-    const c = S.draw.pop();
+    const i = want ? S.draw.findIndex(want) : -1;
+    const c = i < 0 ? S.draw.pop() : S.draw.splice(i, 1)[0];
     S.discard.push(c);
     return c;
   }
@@ -559,8 +566,8 @@
   }
 
   // Turns the next card over next to the dealer's card.
-  async function turnNext() {
-    const c = takeCard();
+  async function turnNext(want) {
+    const c = takeCard(want);
     S.verdict = null;
     render();
     paintFace($("nextFace"), c);
@@ -584,7 +591,9 @@
     const word = dir > 0 ? "higher" : "lower";
     t.guesses++;
     t.attempt.guesses++;
-    let c = await turnNext();
+    const unlucky = isFake(t.name) && Math.random() < FAKE_BAD_LUCK;
+    const want = unlucky ? (x) => (value(x) - value(before)) * dir < 0 : null;
+    let c = await turnNext(want);
     if (my !== gen) return;
 
     // A card of the same value decides nothing. The dealer puts it aside and
@@ -596,7 +605,7 @@
       await sleep(reduce ? 300 : 1000);
       if (my !== gen) return;
       resetNext();
-      c = await turnNext();
+      c = await turnNext(want);
       if (my !== gen) return;
     }
 
