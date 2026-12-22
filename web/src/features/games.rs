@@ -37,17 +37,13 @@ pub enum Payout {
     /// game caps it, so it need not be a power of two. A bet that did not win
     /// has amount 0.
     Pot,
-    /// Every player may give out during the session, whether they won or not.
-    /// The bet is how many sips the player got to give out, from 0 to
-    /// [`MAX_POT`], and the drinks go to the other players in the session.
-    Given,
 }
 
 impl Payout {
     pub fn gives_out(self, amount: u32) -> u32 {
         match self {
             Payout::DoubleBet => amount * 2,
-            Payout::Pot | Payout::Given => amount,
+            Payout::Pot => amount,
         }
     }
 
@@ -56,7 +52,6 @@ impl Payout {
             Payout::DoubleBet => (1..=MAX_BET).contains(&amount),
             Payout::Pot if won => (2..=MAX_POT).contains(&amount),
             Payout::Pot => amount == 0,
-            Payout::Given => amount <= MAX_POT,
         }
     }
 }
@@ -112,26 +107,6 @@ pub const GAMES: &[Game] = &[
         },
         show_best: true,
     },
-    Game {
-        slug: BUSSRUTA,
-        title: "Bussruta",
-        description: "Lay a pyramid, put down your matching cards and give out sips. Whoever is left holding the most cards rides the bus.",
-        path: "/games/bussruta",
-        // One session per round. Everyone bets "safe" until the pyramid is
-        // done; then the player left with the most cards "rides" the bus and
-        // the winner is "safe": the rider loses and the others win. A round
-        // still "open" when the game ends has no rider and is not counted,
-        // but its drinks and penalties are.
-        choices: &[SAFE, RIDES],
-        outcomes: &[SAFE, OPEN],
-        payout: Payout::Given,
-        unit: Unit {
-            one: "round",
-            many: "rounds",
-            heading: "Rounds",
-        },
-        show_best: false,
-    },
 ];
 
 pub fn game(slug: &str) -> Option<&'static Game> {
@@ -140,29 +115,6 @@ pub fn game(slug: &str) -> Option<&'static Game> {
 
 /// The outcome of a try in a pot game that was given up when the game ended.
 const QUIT: &str = "quit";
-
-const BUSSRUTA: &str = "bussruta";
-/// A Bussruta player who does not ride the bus, and a round that has a rider.
-const SAFE: &str = "safe";
-/// The Bussruta player who rides the bus.
-const RIDES: &str = "rides";
-/// A Bussruta round whose rider is not known yet.
-const OPEN: &str = "open";
-
-/// Whether a session's bets fit its winner, beyond each bet on its own.
-fn bets_fit(game: &Game, winner: &str, bets: &[NewBet]) -> bool {
-    if game.slug != BUSSRUTA {
-        return true;
-    }
-    let riders = bets.iter().filter(|b| b.choice == RIDES).count();
-    riders == usize::from(winner == SAFE)
-}
-
-/// Whether a session counts as a game played. Only an unfinished Bussruta
-/// round does not.
-fn decided(game_slug: &str, winner: &str) -> bool {
-    !(game_slug == BUSSRUTA && winner == OPEN)
-}
 
 pub const NAME_MAX_CHARS: usize = 24;
 pub const MAX_BET: u32 = 99;
@@ -478,14 +430,8 @@ async fn check_session(
             return Ok(Err(Rejected::Invalid(match game.payout {
                 Payout::DoubleBet => "Bets must be between 1 and 99.",
                 Payout::Pot => "Invalid pot.",
-                Payout::Given => "Invalid number of sips.",
             })));
         }
-    }
-    if !bets_fit(game, winner, bets) {
-        return Ok(Err(Rejected::Invalid(
-            "A decided round has exactly one bus rider.",
-        )));
     }
     if penalties.len() > MAX_PENALTIES_PER_SESSION {
         return Ok(Err(Rejected::Invalid("Too many penalties.")));
@@ -653,15 +599,14 @@ async fn check_drinks(
     // with one player per session, they go to anyone else at the table, so
     // any active player may receive them.
     let active: Vec<u64> = match game.payout {
-        Payout::DoubleBet | Payout::Given => Vec::new(),
+        Payout::DoubleBet => Vec::new(),
         Payout::Pot => active_players(db).await?.iter().map(|p| p.id).collect(),
     };
 
     // A winner may give out at most what they won, and never to themselves.
-    // Where everyone gives out, every player has what they got to give.
     let mut left: HashMap<u64, u32> = stakes
         .iter()
-        .filter(|b| b.won || game.payout == Payout::Given)
+        .filter(|b| b.won)
         .map(|b| (b.player_id, game.payout.gives_out(b.amount)))
         .collect();
     for d in drinks {
@@ -669,9 +614,7 @@ async fn check_drinks(
             return Ok(Err(Rejected::Invalid("Invalid drink.")));
         }
         let receiver_ok = match game.payout {
-            Payout::DoubleBet | Payout::Given => {
-                stakes.iter().any(|b| b.player_id == d.receiver_id)
-            }
+            Payout::DoubleBet => stakes.iter().any(|b| b.player_id == d.receiver_id),
             Payout::Pot => active.contains(&d.receiver_id),
         };
         if !receiver_ok {
@@ -882,7 +825,9 @@ pub struct Stats {
 /// Statistics for active players, computed from every stored session.
 pub async fn stats(db: &mut Db) -> Result<Stats> {
     let players = active_players(db).await?;
-    let sessions = GameSession::all().exec(db).await?;
+    // Sessions of games that have been removed stay stored but are not counted.
+    let mut sessions = GameSession::all().exec(db).await?;
+    sessions.retain(|s| game(&s.game).is_some());
     let bets = Bet::all().exec(db).await?;
     let drinks = Drink::all().exec(db).await?;
     let penalties = Penalty::all().exec(db).await?;
@@ -894,11 +839,6 @@ pub async fn stats(db: &mut Db) -> Result<Stats> {
             .and_then(|slug| game(slug))
             .map_or(Payout::DoubleBet, |g| g.payout)
     };
-    let open: std::collections::HashSet<u64> = sessions
-        .iter()
-        .filter(|s| !decided(&s.game, &s.winner))
-        .map(|s| s.id)
-        .collect();
     let quit: std::collections::HashSet<u64> = sessions
         .iter()
         .filter(|s| s.winner == QUIT)
@@ -908,11 +848,9 @@ pub async fn stats(db: &mut Db) -> Result<Stats> {
     for p in &penalties {
         *misses_of.entry((p.session_id, p.player_id)).or_default() += 1;
     }
-    // How many games a bet stands for: one, or every try in a pot game, or
-    // none in a round that was never finished.
+    // How many games a bet stands for: one, or every try in a pot game.
     let played_of = |b: &Bet| match payout_of(b.session_id) {
         Payout::DoubleBet => 1,
-        Payout::Given => u32::from(!open.contains(&b.session_id)),
         Payout::Pot => tries(
             b.won,
             quit.contains(&b.session_id),
@@ -925,7 +863,9 @@ pub async fn stats(db: &mut Db) -> Result<Stats> {
 
     let build = |only: Option<&str>| -> Table {
         let in_scope = |session_id: u64| {
-            only.is_none_or(|g| game_of.get(&session_id).is_some_and(|s| *s == g))
+            game_of
+                .get(&session_id)
+                .is_some_and(|s| only.is_none_or(|g| *s == g))
         };
         let mut lines: Vec<Line> = players
             .iter()
@@ -972,13 +912,12 @@ pub async fn stats(db: &mut Db) -> Result<Stats> {
                 .then(a.played.cmp(&b.played))
                 .then(a.name.to_lowercase().cmp(&b.name.to_lowercase()))
         });
-        // A race or a finished round is one game. In a pot game every try is one.
+        // A race is one game. In a pot game every try is one.
         let played = sessions
             .iter()
             .filter(|s| only.is_none_or(|g| s.game == g))
             .map(|s| match payout_of(s.id) {
                 Payout::DoubleBet => 1,
-                Payout::Given => u32::from(!open.contains(&s.id)),
                 Payout::Pot => bets
                     .iter()
                     .filter(|b| b.session_id == s.id)
@@ -1048,33 +987,6 @@ mod tests {
         assert_eq!(tries(false, false, 0), 0); // first try when the game ended
         assert_eq!(tries(true, false, 2), 3); // older turn: two misses, then stopped
         assert_eq!(tries(false, false, 3), 3); // older turn that ended on a miss
-    }
-
-    #[test]
-    fn everyone_can_give_out_what_they_put_down() {
-        let given = Payout::Given;
-        for won in [true, false] {
-            assert!(given.valid_amount(0, won) && given.valid_amount(20, won));
-            assert!(!given.valid_amount(MAX_POT + 1, won));
-        }
-        assert_eq!(given.gives_out(6), 6);
-    }
-
-    #[test]
-    fn a_decided_round_has_one_rider() {
-        let bus = game(BUSSRUTA).unwrap();
-        let bet = |id, choice: &str| NewBet {
-            player_id: id,
-            choice: choice.to_string(),
-            amount: 0,
-        };
-        let one = [bet(1, SAFE), bet(2, RIDES)];
-        let none = [bet(1, SAFE), bet(2, SAFE)];
-        let two = [bet(1, RIDES), bet(2, RIDES)];
-        assert!(bets_fit(bus, SAFE, &one));
-        assert!(!bets_fit(bus, SAFE, &none) && !bets_fit(bus, SAFE, &two));
-        assert!(bets_fit(bus, OPEN, &none) && !bets_fit(bus, OPEN, &one));
-        assert!(!decided(BUSSRUTA, OPEN) && decided(BUSSRUTA, SAFE));
     }
 
     #[test]
